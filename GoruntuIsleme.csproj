@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>GoruntuIsleme</RootNamespace>
+    <AssemblyName>GoruntuIsleme</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <Product>Görüntü İşleme</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <!--
+    Kurulumsuz dağıtım (USB): hedef makinede .NET runtime gerekmez.
+    `dotnet publish -c Release` tek bir bağımsız GoruntuIsleme.exe üretir.
+  -->
+  <PropertyGroup>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- WPF'in native DLL'leri (wpfgfx, PresentationNative, vcruntime vb.) exe içine gömülür -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <!-- Yalnızca Türkçe framework kaynaklarını dahil et (boyutu küçültür) -->
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>
