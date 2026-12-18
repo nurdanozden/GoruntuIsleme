@@ -2,7 +2,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Renk anahtarıyla arka plan çıkarma (chroma key) ve yeni arka planla birleştirme.</summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData RemoveBackground(ImageData source, BackgroundKey key)
@@ -25,7 +24,6 @@ public sealed partial class ImageProcessorService
                 {
                     Buffer.BlockCopy(src, i, dst, i, ImageData.BytesPerPixel);
                 }
-                // Arka plan pikseli 0,0,0,0 kalır: alfa desteklemeyen biçimde kaydedilirse eski zemin geri gelmez.
             }
         });
         return result;
@@ -44,7 +42,6 @@ public sealed partial class ImageProcessorService
 
         if (fit == CompositeFit.BackgroundToForeground)
         {
-            // Kaplama: hedefle aynı en-boy oranındaki en büyük orta bölge alınıp hedef boyuta getirilir.
             double cover = Math.Max((double)source.Width / background.Width, (double)source.Height / background.Height);
             double rw = source.Width / cover, rh = source.Height / cover;
             var backdrop = Resample(background, (background.Width - rw) / 2, (background.Height - rh) / 2, rw, rh, source.Width, source.Height);
@@ -67,10 +64,6 @@ public sealed partial class ImageProcessorService
         return false;
     }
 
-    /// <summary>
-    /// <paramref name="top"/> görüntüsünü alfa karışımıyla <paramref name="canvas"/> üzerine (yerinde) çizer ve
-    /// tuvali döndürür.
-    /// </summary>
     private static ImageData DrawOver(ImageData canvas, ImageData top, int left, int upper)
     {
         byte[] dst = canvas.Pixels, src = top.Pixels;
@@ -94,10 +87,6 @@ public sealed partial class ImageProcessorService
         return canvas;
     }
 
-    /// <summary>
-    /// Kaynağın (rx, ry, rw, rh) bölgesini w × h boyutuna getirir. Üçgen çekirdek büyütmede bilinear'a eşittir;
-    /// küçültmede oranla genişleyip aradaki tüm pikselleri ortalar (piksel atlama bozulması olmaz).
-    /// </summary>
     private static ImageData Resample(ImageData source, double rx, double ry, double rw, double rh, int w, int h)
     {
         var (xStart, xWeights) = ResampleWeights(source.Width, rx, rw, w);
@@ -111,7 +100,7 @@ public sealed partial class ImageProcessorService
             for (int x = 0; x < w; x++)
             {
                 float[] wx = xWeights[x];
-                float b = 0, g = 0, r = 0, a = 0; // renkler alfayla çarpılı toplanır: saydam piksel kenara renk sızdırmaz
+                float b = 0, g = 0, r = 0, a = 0;
                 for (int j = 0; j < wy.Length; j++)
                 {
                     int s = (yStart[y] + j) * source.Stride + xStart[x] * ImageData.BytesPerPixel;
@@ -137,7 +126,6 @@ public sealed partial class ImageProcessorService
         return new ImageData(w, h, dst);
     }
 
-    /// <summary>Bir eksende her hedef piksel için ilk kaynak indeksi ve toplamı 1 olan ağırlıklar.</summary>
     private static (int[] Start, float[][] Weights) ResampleWeights(int sourceSize, double origin, double length, int size)
     {
         double ratio = length / size, support = Math.Max(1, ratio);

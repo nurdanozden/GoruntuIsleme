@@ -6,10 +6,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>
-/// Damlalık: seçim modu açıkken mevcut görüntüye tıklanır, noktanın rengi alınır ve mod kendiliğinden kapanır
-/// (önizleme geri gelir).
-/// </summary>
 public sealed class ColorPickParameterViewModel : ParameterViewModel, ICanvasInteraction
 {
     private const string EmptyStatus = "Seçilmedi";
@@ -29,7 +25,6 @@ public sealed class ColorPickParameterViewModel : ParameterViewModel, ICanvasInt
     public string Hint { get; }
     public ICommand ClearCommand { get; }
 
-    /// <summary>Noktanın rengini okur; saydam veya görüntü dışındaysa null. Araç kartı atar.</summary>
     public Func<PointD, (byte R, byte G, byte B)?>? Sampler { get; set; }
 
     public bool HidesPreviewWhileArmed => true;
@@ -44,7 +39,7 @@ public sealed class ColorPickParameterViewModel : ParameterViewModel, ICanvasInt
                 OverlayChanged?.Invoke(this, EventArgs.Empty);
                 if (!value)
                 {
-                    RaiseValueChanged(); // gizlenen önizleme geri gelsin
+                    RaiseValueChanged();
                 }
             }
         }
@@ -113,7 +108,6 @@ public sealed class ColorPickParameterViewModel : ParameterViewModel, ICanvasInt
         return wasArmed;
     }
 
-    /// <summary>Yeni görsel veya yeni boyut: renk eski görüntüye aittir.</summary>
     public void OnImageSizeChanged() => SetValue(null);
 
     public CanvasOverlayScene BuildScene(int width, int height, OperationArguments args) =>

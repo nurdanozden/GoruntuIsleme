@@ -8,10 +8,6 @@ namespace GoruntuIsleme.Views.Behaviors;
 
 public static class ElementBehaviors
 {
-    /// <summary>
-    /// true olduğunda öğeyi, içinde bulunduğu ScrollViewer'da görünür alana kaydırır
-    /// (ör. sol panelin altındaki bir kart açıldığında içeriği ekran dışında kalmasın).
-    /// </summary>
     public static readonly DependencyProperty BringIntoViewWhenProperty = DependencyProperty.RegisterAttached(
         "BringIntoViewWhen", typeof(bool), typeof(ElementBehaviors), new PropertyMetadata(false, OnBringIntoViewWhenChanged));
 
@@ -23,15 +19,10 @@ public static class ElementBehaviors
     {
         if (d is FrameworkElement element && e.NewValue is true)
         {
-            // Akordeonda diğer kart kapanırken düzen değişir; yeni düzen hesaplandıktan sonra kaydır.
             element.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => element.BringIntoView());
         }
     }
 
-    /// <summary>
-    /// İç içe ScrollViewer'larda: iç liste sonuna (veya başına) geldiğinde ya da hiç kaymıyorken tekerlek dıştaki
-    /// paneli kaydırır. WPF'de iç ScrollViewer aksi hâlde tekerleği her zaman yutar.
-    /// </summary>
     public static readonly DependencyProperty PassWheelAtEndProperty = DependencyProperty.RegisterAttached(
         "PassWheelAtEnd", typeof(bool), typeof(ElementBehaviors), new PropertyMetadata(false, OnPassWheelAtEndChanged));
 

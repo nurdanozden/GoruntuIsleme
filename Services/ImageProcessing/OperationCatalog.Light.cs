@@ -3,7 +3,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Işık" kategorisinin kartları: parlaklık, kontrast, histogram işlemleri, gece görüşü.</summary>
 public static partial class OperationCatalog
 {
     private static ImageTool BrightnessGammaTool(IImageProcessorService p)

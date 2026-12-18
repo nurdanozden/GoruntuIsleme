@@ -3,7 +3,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Geometri" kategorisinin kartları.</summary>
 public static partial class OperationCatalog
 {
     private static ImageTool TranslationTool(IImageProcessorService p)
@@ -195,9 +194,8 @@ public static partial class OperationCatalog
         static bool IsShift(OperationArguments a) => a.GetBool(Unit);
 
         static RotationOptions Options(ImageData img, OperationArguments a, int sign) => new(
-            // Köşe kayması: üst kenar, görüntü yüksekliği boyunca bu kadar piksel kayacak biçimde eğilir.
             sign * (IsShift(a) ? Math.Atan2(a.GetInt(Shift), img.Height) * 180 / Math.PI : a.GetDouble(Angle)),
-            null, // her zaman görüntünün ortası
+            null,
             a.Get<RotationMethod>(Method),
             a.GetBool(Fit),
             a.GetBool(Fill));
@@ -254,7 +252,6 @@ public static partial class OperationCatalog
 
         static bool IsFour(OperationArguments a) => a.Get<PerspectiveMode>(Mode) == PerspectiveMode.FourPoint;
 
-        // Kaynak dörtgen (1–4) ve hedefi: 8 nokta modunda tıklanan a–d, 4 nokta modunda otomatik dikdörtgen.
         static (PointD[] Source, PointD[] Target, int RectWidth, int RectHeight) Quads(IReadOnlyList<PointD> pts, OperationArguments a)
         {
             var source = pts.Take(4).ToArray();
@@ -263,7 +260,6 @@ public static partial class OperationCatalog
                 return (source, pts.Skip(4).Take(4).ToArray(), 0, 0);
             }
 
-            // Kırpılmış çıktıda dikdörtgen (0, 0)'dan başlar; tam görüntüde nesnenin sol üst köşesine yerleşir.
             var origin = a.GetBool(Crop) ? new PointD(0, 0) : new PointD(source.Min(q => q.X), source.Min(q => q.Y));
             var (target, w, h) = Homography.RectifiedTarget(source, origin);
             return (source, target, w, h);

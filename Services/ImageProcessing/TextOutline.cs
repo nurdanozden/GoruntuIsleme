@@ -5,10 +5,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Bir yazının çokgenlere indirgenmiş harf dış hatları; orijin yazının görünen kutusunun ortasıdır. WPF yalnızca yazı
-/// tipinden eğrileri okumak için kullanılır, pikselleştirme <see cref="CoverageRasterizer"/> ile yapılır.
-/// </summary>
 internal sealed class TextOutline
 {
     private TextOutline(IReadOnlyList<PointD[]> contours, double width, double height)
@@ -22,7 +18,6 @@ internal sealed class TextOutline
     public double Width { get; }
     public double Height { get; }
 
-    /// <summary>Görünür harf yoksa (ör. yalnızca boşluk) null.</summary>
     public static TextOutline? Create(string text, double fontSize)
     {
         var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
@@ -53,14 +48,8 @@ internal sealed class TextOutline
     }
 }
 
-/// <summary>
-/// Kapalı çokgenleri kenar yumuşatmalı (0–1 örtme oranı) bir maskeye çevirir. Her kenar, geçtiği piksellere işaretli alan
-/// farkını yazar; satır boyunca kümülatif toplam, pikselin çokgen içinde kalan alanını verir. Harf içi boşluklar ters
-/// yönlü konturlar olduğundan kendiliğinden düşer.
-/// </summary>
 internal sealed class CoverageRasterizer(int width, int height)
 {
-    // Satır başına iki ek hücre: sağ kenara değen kenarların yazdığı, okunmayan pay.
     private readonly int _stride = width + 2;
     private readonly float[] _delta = new float[(width + 2) * height];
 
@@ -75,7 +64,6 @@ internal sealed class CoverageRasterizer(int width, int height)
         }
     }
 
-    /// <summary>Satırın örtme oranlarını yazar.</summary>
     public void ReadRow(int y, Span<float> coverage)
     {
         float sum = 0;
@@ -101,8 +89,6 @@ internal sealed class CoverageRasterizer(int width, int height)
         double top = Math.Max(p.Y, 0), bottom = Math.Min(q.Y, height);
         double XAt(double y) => Math.Clamp(p.X + (y - p.Y) * slope, 0, width);
 
-        // Kenar, görüntünün sol ve sağ sınırını kestiği yerden bölünür: solda kalan parça x = 0'a izdüşürülür
-        // (sağındaki tüm pikselleri örter), sağda kalan parça x = genişlik'e (hiçbir pikseli örtmez).
         double cut1 = bottom, cut2 = bottom;
         if (slope != 0)
         {
@@ -115,7 +101,6 @@ internal sealed class CoverageRasterizer(int width, int height)
         AddInside(XAt(cut2), cut2, XAt(bottom), bottom, sign);
     }
 
-    /// <summary>Tamamı maskenin içinde kalan kenar (y0 ≤ y1).</summary>
     private void AddInside(double x0, double y0, double x1, double y1, double sign)
     {
         if (y1 <= y0) return;
@@ -132,14 +117,12 @@ internal sealed class CoverageRasterizer(int width, int height)
             int line = row * _stride, first = (int)left, last = (int)Math.Ceiling(right);
             if (last <= first + 1)
             {
-                // Kenar bu satırda tek pikselde kalıyor: örtülen alan, ortalama x'in sağındaki kısımdır.
                 double mid = (left + right) / 2 - first;
                 _delta[line + first] += (float)(amount * (1 - mid));
                 _delta[line + first + 1] += (float)(amount * mid);
                 continue;
             }
 
-            // Birden çok piksel: t(x) kenarın x'e kadar katettiği dikey paydır; pikselin örtülen alanı t'nin integralidir.
             double covered = 0;
             for (int px = first; px < last; px++)
             {

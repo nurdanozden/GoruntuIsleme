@@ -2,22 +2,14 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Aydınlatma ve renk iyileştirme: normalizasyon, otomatik / formüllü kontrast, gece görüşü ve birkaç renk noktasından
-/// siyah-beyaz fotoğraf renklendirme.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
-    // =====================================================================
-    // Normalizasyon ve kontrast
-    // =====================================================================
 
     public ImageData NormalizeRange(ImageData source, int targetMin, int targetMax)
     {
         ArgumentNullException.ThrowIfNull(source);
         var (min, max) = ValueRange(source, 0);
 
-        // yeni = (eski − min) / (max − min) × (HedefMax − HedefMin) + HedefMin
         double scale = max > min ? (targetMax - targetMin) / (double)(max - min) : 0;
         var lut = PixelOps.BuildLut(v => (int)Math.Round((v - min) * scale + targetMin));
         return PixelOps.ApplyLut(source, lut, lut, lut);
@@ -27,7 +19,6 @@ public sealed partial class ImageProcessorService
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        // Uçlardaki %0,5 yok sayılır: tek bir siyah / beyaz nokta germeyi engellemesin.
         var (x1, x2) = ValueRange(source, 0.005);
         var bounds = new ChannelBounds(x1, x2);
         return ContrastStretchRgb(source, bounds, bounds, bounds);
@@ -38,7 +29,6 @@ public sealed partial class ImageProcessorService
         ArgumentNullException.ThrowIfNull(source);
         level = Math.Clamp(level, -255, 255);
 
-        // F = 259 (C + 255) / (255 (259 − C)),  yeni = F × (eski − 128) + 128
         double factor = 259.0 * (level + 255) / (255.0 * (259 - level));
         var lut = PixelOps.BuildLut(v => (int)Math.Round(factor * (v - 128) + 128));
         return PixelOps.ApplyLut(source, lut, lut, lut);
@@ -60,10 +50,6 @@ public sealed partial class ImageProcessorService
         return PixelOps.ApplyLut(source, lut, lut, lut);
     }
 
-    /// <summary>
-    /// Saydam olmayan piksellerin R, G, B değerlerinin en küçüğü ve en büyüğü. <paramref name="clip"/> &gt; 0 ise her
-    /// uçtan değerlerin bu oranı atılır.
-    /// </summary>
     private static (int Min, int Max) ValueRange(ImageData source, double clip)
     {
         var histogram = new long[256];
@@ -85,14 +71,6 @@ public sealed partial class ImageProcessorService
         return min <= max ? (min, max) : (0, 255);
     }
 
-    // =====================================================================
-    // Gece görüşü
-    // =====================================================================
-
-    /// <summary>
-    /// 1) medyan ile gürültü temizliği, 2) parlaklığın 0–1'e gerilmesi, 3) bölgesel gamma: çevresi ne kadar karanlıksa
-    /// piksel o kadar çok açılır, 4) renk tonu korunarak yeni parlaklığın yazılması.
-    /// </summary>
     public ImageData EnhanceNight(ImageData source, NightVisionOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -108,7 +86,6 @@ public sealed partial class ImageProcessorService
         double range = Math.Max(1, high - low);
         double strength = Math.Clamp(options.Strength, 0, 100) / 100.0;
 
-        // Parlaklığın karekökü: karanlıktaki farklar da bölge ortalamasında seçilir.
         var root = PixelOps.BuildLut(v => (int)(255 * Math.Sqrt(Math.Clamp((v - low) / range, 0, 1))));
         int window = Math.Max(3, Math.Min(w, h) / 6) | 1;
         byte[]? surround = options.Local ? BoxMean(PixelOps.MapLuma(source, root).Pixels, w, h, window) : null;
@@ -138,7 +115,6 @@ public sealed partial class ImageProcessorService
                 }
                 else
                 {
-                    // Oranla çarpmak renk tonunu korur; çok karanlıkta gürültü rengi büyümesin diye oran sınırlıdır.
                     double gain = Math.Min(target / Math.Max(luma, 1), 14);
                     double rest = Math.Max(0, target - luma * gain);
                     dst[i] = ToByte((float)(b * gain + rest));
@@ -151,17 +127,8 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    // =====================================================================
-    // Siyah-beyaz fotoğraf renklendirme
-    // =====================================================================
-
     private const int ColorizeWorkSize = 900;
 
-    /// <summary>
-    /// Her renk noktasından tüm piksellere "jeodezik" uzaklık bulunur: yol boyunca parlaklık değiştikçe uzaklık büyür,
-    /// yani renk aynı yüzeyde kolay yayılır, kenarı geçmekte zorlanır. Pikselin renk bileşenleri (Cb, Cr), noktaların bu
-    /// uzaklıkla ters orantılı ağırlıklı ortalamasıdır; parlaklığı (Y) fotoğraftan aynen alınır.
-    /// </summary>
     public ImageData Colorize(ImageData source, IReadOnlyList<ColorHint> hints)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -171,7 +138,6 @@ public sealed partial class ImageProcessorService
             throw new ArgumentException("En az bir renk noktası gerekli.", nameof(hints));
         }
 
-        // Uzaklıklar küçük kopyada hesaplanır; renk geçişleri yumuşak olduğundan sonuç gözle ayırt edilmez.
         int w = source.Width, h = source.Height;
         double ratio = Math.Min(1, ColorizeWorkSize / (double)Math.Max(w, h));
         int sw = Math.Max(1, (int)Math.Round(w * ratio)), sh = Math.Max(1, (int)Math.Round(h * ratio));
@@ -234,10 +200,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    /// <summary>
-    /// Noktadan her piksele en ucuz yolun maliyeti; bir adımın maliyeti = küçük sabit + parlaklık farkı. Görüntü dört
-    /// yönde art arda taranarak (raster scan) yakınsatılır.
-    /// </summary>
     private static float[] GeodesicDistance(float[] gray, int w, int h, int startX, int startY)
     {
         const float Step = 0.15f, Diagonal = Step * 1.414f;

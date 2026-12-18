@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace GoruntuIsleme.ViewModels.Infrastructure;
 
-/// <summary>Arama için metin sadeleştirme: "Işık" ile "isik", "Gölge" ile "golge" eşleşsin.</summary>
 public static class TurkishText
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");

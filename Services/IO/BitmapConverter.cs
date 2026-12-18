@@ -4,11 +4,8 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.IO;
 
-/// <summary>WPF <see cref="BitmapSource"/> ile ham <see cref="ImageData"/> arasında dönüşüm.</summary>
 public static class BitmapConverter
 {
-    // Tüm görüntüler 96 DPI kabul edilir; böylece 1 piksel = 1 WPF birimi olur ve
-    // farklı DPI meta verisine sahip dosyalar ekranda tutarlı boyutta görünür.
     private const double Dpi = 96;
 
     public static ImageData FromBitmapSource(BitmapSource source)
@@ -27,7 +24,6 @@ public static class BitmapConverter
         return new ImageData(width, height, pixels);
     }
 
-    /// <summary>Dondurulmuş (frozen) bir BitmapSource döndürür; her iş parçacığından kullanılabilir.</summary>
     public static BitmapSource ToBitmapSource(ImageData image)
     {
         ArgumentNullException.ThrowIfNull(image);

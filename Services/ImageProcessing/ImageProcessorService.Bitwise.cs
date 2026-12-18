@@ -4,18 +4,9 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Mantıksal (bitwise) operatörler, bit düzlemi işlemleri ve bit kaydırma. Tek görüntülü işlemler 256 elemanlı arama
-/// tablosuyla (LUT) yapılır.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
-    // BuildLut 0–255'e kırptığı için ~v'nin (negatif int) yalnızca alt 8 biti alınır.
     private static readonly byte[] NotLut = PixelOps.BuildLut(v => ~v & 0xFF);
-
-    // =====================================================================
-    // AND / OR / XOR / NOT
-    // =====================================================================
 
     public ImageData Bitwise(ImageData first, ImageData second, BitwiseOperator operation)
     {
@@ -31,7 +22,6 @@ public sealed partial class ImageProcessorService
         var result = first.CreateEmptyLike();
         Parallel.For(0, first.Height, y =>
         {
-            // Bitler birbirinden bağımsız olduğundan B, G ve R tek bir 32 bitlik işlemle birlikte hesaplanır.
             var p1 = Row(first, y);
             var p2 = Row(second, y);
             var dst = Row(result, y);
@@ -75,7 +65,6 @@ public sealed partial class ImageProcessorService
 
         Parallel.For(0, height, y =>
         {
-            // Piksel, merkezi (x + 0.5, y + 0.5) şeklin içindeyse beyazdır. Her satır tek bir yatay parçadır.
             double dy = y + 0.5 - cy;
             if (Math.Abs(dy) > halfH)
             {
@@ -91,7 +80,6 @@ public sealed partial class ImageProcessorService
 
     private const uint AlphaMask = 0xFF000000;
 
-    /// <summary>Pikselin siyah zemin üzerindeki rengi (bkz. <see cref="OverBlack"/>); alfa baytı anlamsızdır.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint OpaqueOverBlack(uint pixel)
     {
@@ -106,17 +94,12 @@ public sealed partial class ImageProcessorService
         return b | (g << 8) | (r << 16);
     }
 
-    // =====================================================================
-    // Bit düzlemleri
-    // =====================================================================
-
     public ImageData FilterBits(ImageData source, int mask, bool normalize, BitDepthMode mode)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegative(mask);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(mask, 255);
 
-        // Kalan bitlerle elde edilebilen en büyük değer maskenin kendisidir; normalizasyon onu 255'e taşır.
         var lut = normalize && mask > 0
             ? PixelOps.BuildLut(v => ((v & mask) * 255 + mask / 2) / mask)
             : PixelOps.BuildLut(v => v & mask);
@@ -147,17 +130,12 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    // =====================================================================
-    // Bit kaydırma
-    // =====================================================================
-
     public ImageData ShiftBits(ImageData source, ShiftDirection direction, int amount)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(amount, 7);
 
-        // Sola kaydırmada 8 biti aşan sonuç BuildLut içinde 255'e kırpılır (taşan bitler atılıp başa sarılmaz).
         var lut = direction switch
         {
             ShiftDirection.Left => PixelOps.BuildLut(v => v << amount),
@@ -167,7 +145,6 @@ public sealed partial class ImageProcessorService
         return PixelOps.ApplyLut(source, lut, lut, lut);
     }
 
-    /// <summary>LUT'u gri değere veya her renk kanalına ayrı ayrı uygular.</summary>
     private static ImageData ApplyLut(ImageData source, byte[] lut, BitDepthMode mode) => mode switch
     {
         BitDepthMode.Grayscale => PixelOps.MapLuma(source, lut),

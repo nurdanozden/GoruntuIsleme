@@ -3,21 +3,14 @@ using System.Windows.Media;
 
 namespace GoruntuIsleme.Views.Controls;
 
-/// <summary>
-/// Görüntünün üzerine poligon seçimini (ROI) çizen saydam katman. Köşeler görüntü PİKSEL
-/// koordinatlarındadır ve katmanın gerçek boyutuna ölçeklenir. Fare olaylarını almaz.
-/// Çizim sürerken kenarlar ve imlece giden çizgi kesikli gösterilir; kapalı poligon yarı saydam doldurulur.
-/// </summary>
 public sealed class RoiOverlay : FrameworkElement
 {
     private static readonly Color Accent = Color.FromRgb(0x5E, 0x6A, 0xD2);
-    // Çok hafif dolgu: bölgeyi belli eder ama bölgeye uygulanan renk değişikliğini maskelemez.
     private static readonly Brush FillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x12, Accent.R, Accent.G, Accent.B)));
     private static readonly Brush VertexBrush = Frozen(new SolidColorBrush(Colors.White));
     private static readonly Pen HaloPen = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF))), 3.5) { LineJoin = PenLineJoin.Round });
     private static readonly Pen DashPen = Frozen(new Pen(Frozen(new SolidColorBrush(Accent)), 1.6) { DashStyle = new DashStyle([4, 3], 0), LineJoin = PenLineJoin.Round });
     private static readonly Pen FaintDashPen = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0x90, Accent.R, Accent.G, Accent.B))), 1) { DashStyle = new DashStyle([2, 3], 0) });
-    // Kapalı (seçili) poligon: düz, kalın vurgu çizgisi — görüntü üzerinde belirgin görünsün.
     private static readonly Pen SolidPen = Frozen(new Pen(Frozen(new SolidColorBrush(Accent)), 2.4) { LineJoin = PenLineJoin.Round });
     private static readonly Pen VertexPen = Frozen(new Pen(Frozen(new SolidColorBrush(Accent)), 1.5));
 
@@ -59,7 +52,6 @@ public sealed class RoiOverlay : FrameworkElement
         }
         geometry.Freeze();
 
-        // Beyaz hale + kesikli vurgu çizgisi: hem açık hem koyu zeminde görünür.
         dc.DrawGeometry(IsClosed ? FillBrush : null, HaloPen, geometry);
         dc.DrawGeometry(null, IsClosed ? SolidPen : DashPen, geometry);
 
@@ -71,13 +63,12 @@ public sealed class RoiOverlay : FrameworkElement
             dc.DrawLine(DashPen, last, cursor);
             if (points.Count >= 2)
             {
-                dc.DrawLine(FaintDashPen, cursor, points[0]); // kapanış önizlemesi
+                dc.DrawLine(FaintDashPen, cursor, points[0]);
             }
         }
 
         for (int i = 0; i < points.Count; i++)
         {
-            // Çizim sırasında ilk köşe daha büyük: poligonun nerede kapanacağını gösterir.
             double radius = IsDrawing && i == 0 ? 5 : 3.5;
             dc.DrawEllipse(VertexBrush, VertexPen, points[i], radius, radius);
         }

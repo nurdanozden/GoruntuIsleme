@@ -6,78 +6,46 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>Parametreleri sabitlenmiş, uygulanmaya hazır işlem.</summary>
-/// <param name="Name">Geçmiş ve durum çubuğu adı.</param>
-/// <param name="Apply">Algoritma; arka plan iş parçacığında çağrılır.</param>
-/// <param name="ShowResult">
-/// Çıktı ekrana geldikten sonra UI iş parçacığında, süre metniyle çağrılır: işlemin sayısal sonucunu karta yazar.
-/// </param>
 public sealed record ToolOperation(string Name, Func<ImageData, ImageData> Apply, Action<string>? ShowResult = null)
 {
-    /// <summary>true ise yüklü görüntü olmadan da uygulanabilir (görüntü üreten araçlar).</summary>
     public bool WorksWithoutImage { get; init; }
 }
 
-/// <summary>Araç kartlarının ana ViewModel'den ihtiyaç duyduğu hizmetler.</summary>
 public interface IToolHost
 {
-    /// <summary>Poligon seçimi (ROI) parametreleri için paylaşılan seçim.</summary>
     RoiSelectionViewModel Roi { get; }
 
-    /// <summary>Görsel yüklü ve meşgul değilken true.</summary>
     bool CanApply { get; }
 
-    /// <summary>Görüntü gerektirmeyen araçlar (görüntü üretme) için: meşgul değilse görüntü yokken de true.</summary>
     bool CanGenerate { get; }
 
-    /// <summary>İşlemi uygular, geçmişe ekler, durum çubuğunu günceller.</summary>
     Task ApplyAsync(ToolOperation operation);
 
     void OnToolExpansionChanged(ToolViewModel tool);
 
     void OnToolParametersChanged(ToolViewModel tool);
 
-    /// <summary>Kartın görüntü üzerindeki etkileşim önizlemesi (fare seçimi) değişti.</summary>
     void OnToolOverlayChanged(ToolViewModel tool);
 
-    /// <summary>Renk paletini açar; vazgeçilirse null.</summary>
     Rgb? PickColor(Rgb initial);
 
-    /// <summary>Evet/Hayır onayı ister.</summary>
     bool Confirm(string title, string message);
 
-    /// <summary>
-    /// Parametre arayüz nesnesini oluşturur. <see cref="OperationParameter.IsShared"/> olanlar araçlar arasında
-    /// tek bir örnek olarak paylaşılır.
-    /// </summary>
     ParameterViewModel CreateParameter(OperationParameter parameter);
 
-    /// <summary>Mevcut görüntü üzerinde bir fırça darbesi başlatır (meşgulse veya görsel yoksa false).</summary>
     bool BeginBrushStroke(BrushOptions options, string historyName, PointD start);
 
-    /// <param name="straightLine">true: darbe ilk noktadan bu noktaya tek doğru parçası olarak yeniden çizilir.</param>
     void ContinueBrushStroke(PointD point, bool straightLine);
 
-    /// <summary>Darbeyi bitirir ve tek bir işlem olarak geçmişe yazar.</summary>
     void EndBrushStroke();
 
-    /// <summary>
-    /// Görüntüyü değiştirmeyen bir ölçümü mevcut görüntü üzerinde arka planda çalıştırır; süreyi durum çubuğuna
-    /// yazar, geçmişe kayıt eklemez. Görsel yoksa, meşgulse veya hata olursa null döner.
-    /// </summary>
     Task<(T Result, TimeSpan Elapsed, string Size)?> AnalyzeAsync<T>(string name, Func<ImageData, T> work) where T : class;
 
-    /// <summary>
-    /// Geçmişteki mevcut görüntüden (önizlemeden değil) noktanın 3×3 ortalama rengi; nokta dışarıdaysa veya
-    /// saydamsa null.
-    /// </summary>
     (byte R, byte G, byte B)? SampleColor(PointD point);
 
-    /// <summary>Dosya seçtirip ikinci bir görüntü yükler; vazgeçilirse veya okunamazsa null.</summary>
     Task<LoadedImage?> LoadImageFileAsync(string title);
 }
 
-/// <summary>Sol menüdeki kategori düğmesi.</summary>
 public sealed class ToolCategoryViewModel(string title, string glyph, IReadOnlyList<ToolViewModel> tools, Action<ToolCategoryViewModel> onSelect)
     : ViewModelBase
 {
@@ -100,7 +68,6 @@ public sealed class ToolCategoryViewModel(string title, string glyph, IReadOnlyL
     }
 }
 
-/// <summary>Sol paneldeki açılır araç kartı.</summary>
 public sealed class ToolViewModel : ViewModelBase
 {
     private readonly ImageTool _tool;
@@ -138,7 +105,6 @@ public sealed class ToolViewModel : ViewModelBase
         Tabs = tool.Tabs.Select(tab => new SelectableItemViewModel(tab, tab, item => SelectTab((string)item.Value))).ToList();
         _selectedTab = tool.Tabs.FirstOrDefault();
 
-        // Ayarı olan kartta her sekmenin ilk butonu asıl eylemdir; ayarsız kartlarda butonlar eşdeğer seçeneklerdir.
         var primary = AdvancedParameters.Count + PinnedParameters.Count + BodyParameters.Count > 0
             ? tool.Actions.GroupBy(a => a.Tab).Select(g => g.First()).ToHashSet()
             : [];
@@ -192,8 +158,6 @@ public sealed class ToolViewModel : ViewModelBase
             {
                 _host.EndBrushStroke();
 
-                // Ölçüm daha önce yapıldıysa yeni çizimle birlikte güncellenir (düz çizginin referans açısı dahil;
-                // o değer darbe bittikten sonra yazıldığından olay döngüsüne bir tur bırakılır).
                 await Task.Yield();
                 foreach (var analysis in Parameters.OfType<AnalysisParameterViewModel>().Where(a => a.HasResult))
                 {
@@ -220,7 +184,7 @@ public sealed class ToolViewModel : ViewModelBase
             {
                 if (!IsExpanded)
                 {
-                    return; // paylaşılan parametre: isteği yalnızca butonun tıklandığı (açık) kart karşılar
+                    return;
                 }
                 if (await _host.LoadImageFileAsync(file.ButtonLabel) is { } loaded)
                 {
@@ -236,19 +200,14 @@ public sealed class ToolViewModel : ViewModelBase
     public string Description => _tool.Description;
     public string Glyph => _tool.Glyph;
 
-    /// <summary>Kartta gösterilmeyenler dahil tüm parametreler (algoritmaya iletilen değerler).</summary>
     public IReadOnlyList<ParameterViewModel> Parameters { get; }
 
-    /// <summary>Sekmeli kartta sekmelerin üstünde sabit duran parametreler (ör. poligon seçimi).</summary>
     public IReadOnlyList<ParameterViewModel> PinnedParameters { get; }
 
-    /// <summary>Seçili sekmeye göre gösterilen parametreler; sekmesiz kartta gösterilen parametrelerin tümü.</summary>
     public IReadOnlyList<ParameterViewModel> BodyParameters { get; }
 
-    /// <summary>"Gelişmiş ayarlar" bölümündeki parametreler.</summary>
     public IReadOnlyList<ParameterViewModel> AdvancedParameters { get; }
 
-    /// <summary>Seçili yöntemde gösterilecek gelişmiş ayar var mı.</summary>
     public bool HasVisibleAdvanced
     {
         get => _hasVisibleAdvanced;
@@ -267,7 +226,6 @@ public sealed class ToolViewModel : ViewModelBase
     public IReadOnlyList<ToolActionViewModel> Actions { get; }
     public ICommand ToggleCommand { get; }
 
-    /// <summary>Aksiyon butonlarının ızgaradaki sütun sayısı.</summary>
     public int ActionColumns => _tool.ActionColumns ?? Actions.Count switch
     {
         <= 2 => Actions.Count,
@@ -284,48 +242,39 @@ public sealed class ToolViewModel : ViewModelBase
             {
                 if (value)
                 {
-                    UpdateVisibility(); // paylaşılan parametrelerin görünürlüğü en son açık olan karta göredir
+                    UpdateVisibility();
                 }
                 else if (CanvasInteraction is { } interaction)
                 {
-                    interaction.IsArmed = false; // kart kapanınca fare seçimi de biter
+                    interaction.IsArmed = false;
                 }
                 _host.OnToolExpansionChanged(this);
             }
         }
     }
 
-    /// <summary>Ad, açıklama, ayar ve seçenek adları arama kutusuna yazılan sözcükleri içeriyor mu.</summary>
     public bool Matches(IReadOnlyList<string> foldedWords) => foldedWords.All(_searchText.Value.Contains);
 
     public bool SupportsLivePreview => _tool.LivePreview && _tool.Actions.Count > 0;
 
-    /// <summary>Tüm parametreler hazır mı (ör. poligon seçildi mi).</summary>
     public bool IsReady => Parameters.All(p => p.IsReady);
 
     public bool HasHistogramRanges => _tool.HistogramRanges.Count > 0;
 
-    /// <summary>Görüntü üzerinde fareyle seçim yapan parametre (yoksa null).</summary>
     public ICanvasInteraction? CanvasInteraction { get; }
 
-    /// <summary>Fareyle seçim modu açık mı.</summary>
     public bool IsPicking => CanvasInteraction?.IsArmed == true;
 
-    /// <summary>Seçim sürdüğü için önizleme şu an gizli olmalı mı.</summary>
     public bool IsPreviewHidden => CanvasInteraction is { IsArmed: true, HidesPreviewWhileArmed: true };
 
-    /// <summary>İşlenmiş paneldeki fare olayını kartın seçim parametresine iletir; işlendiyse true.</summary>
     public bool HandlePointer(ImagePointerInfo info, int width, int height) =>
         CanvasInteraction?.HandlePointer(info, width, height, Snapshot()) == true;
 
-    /// <summary>Görüntü üzerine çizilecek etkileşim önizlemesi; seçim parametresi yoksa null.</summary>
     public CanvasOverlayScene? GetOverlayScene(int width, int height) =>
         CanvasInteraction?.BuildScene(width, height, Snapshot());
 
-    /// <summary>Parametrelerin bu anki değerleriyle uygulanacak işlemi (geçmiş adı + algoritma) oluşturur.</summary>
     public ToolOperation CreateOperation(ToolAction action)
     {
-        // Değerler UI iş parçacığında, bu anda okunur; algoritma arka planda bu anlık görüntüyle çalışır.
         var args = Snapshot();
         string name = action.HistoryName(args);
         if (action is not { ApplyWithResult: { } run, ResultKey: { } key } ||
@@ -345,13 +294,10 @@ public sealed class ToolViewModel : ViewModelBase
             elapsed => panel.SetResult(result!, elapsed));
     }
 
-    /// <summary>Canlı önizlemede kullanılan işlem.</summary>
     public ToolOperation CreatePreviewOperation() => CreateOperation(PreviewAction);
 
-    /// <summary>Önizleme aksiyonu şu anki parametrelerle çalıştırılabilir mi.</summary>
     public bool CanPreview => CanRun(PreviewAction);
 
-    /// <summary>Aksiyonların yazdığı sonuçları siler (gösterilen görüntü değişti).</summary>
     public void ClearResults()
     {
         foreach (var panel in Parameters.OfType<ResultParameterViewModel>().Where(p => p is not AnalysisParameterViewModel))
@@ -360,7 +306,6 @@ public sealed class ToolViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Tutamaçla eğme / ölçekleme bitti: değerler yazılır, ilk aksiyon uygulanır, gerekiyorsa değerler sıfırlanır.</summary>
     private async void OnFactorsDragged(object? sender, (double X, double Y) factors)
     {
         var definition = (CanvasPickParameter)_canvasPick!.Definition;
@@ -382,7 +327,6 @@ public sealed class ToolViewModel : ViewModelBase
 
     private bool CanRun(ToolAction action) => IsReady && (action.EnabledWhen?.Invoke(Snapshot()) ?? true);
 
-    /// <summary>Şu an görünür olan sınır çiftleri için histogram çizgileri.</summary>
     public IReadOnlyList<HistogramMarker> GetHistogramMarkers()
     {
         var markers = new List<HistogramMarker>();
@@ -394,11 +338,6 @@ public sealed class ToolViewModel : ViewModelBase
         return markers;
     }
 
-    /// <summary>
-    /// Histogram grafiğine tıklanan değeri alt/üst sınıra yazar. Ortak (gri) sınır her zaman hedeflenir;
-    /// kanal bazlı sınırlardan yalnızca histogramda görünen kanallarınki güncellenir
-    /// (hiçbiri görünmüyorsa üçü birden). Uygun sınır yoksa false döner.
-    /// </summary>
     public bool PickFromHistogram(int value, bool isLow, Func<HistogramChannel, bool> isChannelShown)
     {
         var visible = VisibleRanges().ToList();
@@ -431,7 +370,6 @@ public sealed class ToolViewModel : ViewModelBase
     private int GetInt(string key) =>
         _parametersByKey.GetValueOrDefault(key) is IntRangeParameterViewModel p ? p.Value : 0;
 
-    /// <summary>Fareyle yapılan seçimden türetilen değerleri (dx, dy, açı…) ilgili parametrelere yazar.</summary>
     private void ApplyWriteBack(IReadOnlyDictionary<string, object> values)
     {
         foreach (var (key, value) in values)
@@ -440,10 +378,6 @@ public sealed class ToolViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// Seçim tamamlandığında, araç bunu istiyorsa (ör. kırpma: "fare bırakılınca onay sor") onay alıp
-    /// ilk aksiyonu uygular. Hayır denirse seçim korunur, buton ile sonra uygulanabilir.
-    /// </summary>
     private async void OnCanvasPickCompleted(object? sender, EventArgs e)
     {
         if (_canvasPick?.Definition is not CanvasPickParameter { ConfirmApplyKey: { } confirmKey } ||
@@ -453,7 +387,6 @@ public sealed class ToolViewModel : ViewModelBase
             return;
         }
 
-        // Fare olayı işlenirken modal pencere açmamak için olay döngüsüne bir tur bırak.
         await Task.Yield();
         if (!IsExpanded || !IsReady || !_host.CanApply)
         {
@@ -499,7 +432,6 @@ public sealed class ToolViewModel : ViewModelBase
     private OperationArguments Snapshot() =>
         new(Parameters.ToDictionary(p => p.Key, p => p.CurrentValue));
 
-    /// <summary>Yalnızca görünümü değiştirir; parametre değişikliği sayılmaz, yani önizlemeyi tetiklemez.</summary>
     private void SelectTab(string tab)
     {
         _selectedTab = tab;
@@ -520,7 +452,6 @@ public sealed class ToolViewModel : ViewModelBase
         var args = Snapshot();
         foreach (var definition in _tool.Parameters)
         {
-            // Paylaşılan parametrenin arayüz nesnesi tektir ama görünme koşulu karta özgüdür: yalnızca açık kart yazar.
             var parameter = _parametersByKey[definition.Key];
             if (!definition.IsShared || IsExpanded)
             {
@@ -550,10 +481,8 @@ public sealed class ToolActionViewModel(string label, string toolTip, ICommand c
     public ICommand Command { get; } = command;
     public string? Tab { get; } = tab;
 
-    /// <summary>Kartın asıl eylemi: dolgulu buton olarak gösterilir.</summary>
     public bool IsPrimary { get; } = isPrimary;
 
-    /// <summary>Butonun sekmesi seçili mi (sekmesiz butonlar her zaman görünür).</summary>
     public bool IsVisible
     {
         get => _isVisible;

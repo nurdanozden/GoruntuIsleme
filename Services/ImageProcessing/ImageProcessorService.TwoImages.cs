@@ -2,12 +2,8 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>İki görüntüyü çıkarma, çarpma, bölme; cam yansımasını giderme ve matristen görüntü üretme.</summary>
 public sealed partial class ImageProcessorService
 {
-    // =====================================================================
-    // Çıkarma, çarpma, bölme
-    // =====================================================================
 
     public ImageData CombineImages(ImageData first, ImageData second, ArithmeticOperation operation, OverflowMode overflow)
     {
@@ -29,7 +25,6 @@ public sealed partial class ImageProcessorService
             {
                 ArithmeticOperation.Subtract => a - b,
                 ArithmeticOperation.AbsoluteDifference => Math.Abs(a - b),
-                // İkinci görüntü 0–1 arası katsayı (maske) sayılır; aksi hâlde neredeyse her çarpım 255'i aşardı.
                 ArithmeticOperation.Multiply => a * b / 255f,
                 _ => b == 0 ? 255 : a * 255f / b,
             };
@@ -76,15 +71,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    // =====================================================================
-    // Cam yansıması
-    // =====================================================================
-
-    /// <summary>
-    /// İçerinin ışığı açıkken çekilen görüntüde (<paramref name="lit"/>) oda aydınlıktır ama camda yansıma vardır; ışık
-    /// kapalıyken çekilende (<paramref name="dark"/>) cam nettir ama oda karanlıktır. Cam alanı karanlık çekimden, geri
-    /// kalanı aydınlık çekimden alınır.
-    /// </summary>
     public ImageData RemoveReflection(ImageData lit, ImageData dark, ReflectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(lit);
@@ -101,7 +87,6 @@ public sealed partial class ImageProcessorService
         }
         else
         {
-            // Manzaradaki küçük karanlık boşluklar (ağaç, duvar) da cama aittir: kapama ile birleştirilir.
             mask = ThresholdMask(dark, options.Threshold, ObjectPolarity.LightObjects);
             int rounds = Math.Clamp(Math.Min(w, h) / 60, 2, 12);
             for (int i = 0; i < rounds; i++) mask = Morph(mask, w, h, 1, StructuringElement.Square, MorphologyOperation.Dilation);
@@ -109,7 +94,6 @@ public sealed partial class ImageProcessorService
             FillHoles(mask, w, h, new int[w * h]);
         }
 
-        // Geçiş yumuşasın diye maske bulanıklaştırılır.
         var plane = new uint[w * h];
         for (int i = 0; i < plane.Length; i++) plane[i] = mask[i] != 0 ? uint.MaxValue : 0;
         byte[] weights = FromUints(w, h, plane).Pixels;
@@ -134,10 +118,6 @@ public sealed partial class ImageProcessorService
         });
         return result;
     }
-
-    // =====================================================================
-    // Matristen görüntü üretme
-    // =====================================================================
 
     public ImageData CreateGradient(int size, int maximum)
     {

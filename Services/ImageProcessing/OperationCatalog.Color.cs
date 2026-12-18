@@ -3,7 +3,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Renk" kategorisinin kartları.</summary>
 public static partial class OperationCatalog
 {
     private static ImageTool BasicTool(IImageProcessorService p) => new(

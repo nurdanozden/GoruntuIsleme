@@ -4,18 +4,9 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Kenar bulma ve yön analizi. Tüm yöntemler önce gri seviye düzlemi (luminans, float) üretir; 3×3 çekirdekler
-/// görüntü dışına taşan komşular için en yakın kenar pikselini kullanır (clamp).
-/// Açı kuralı: y ekseni yukarı kabul edilir, 0° = doğu (sağ), açı saat yönünün tersine artar.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
     private const uint OpaqueBlack = 0xFF000000;
-
-    // =====================================================================
-    // Klasik kenar bulma
-    // =====================================================================
 
     public ImageData DetectEdges(ImageData source, EdgeOptions options)
     {
@@ -81,7 +72,6 @@ public sealed partial class ImageProcessorService
         return RenderEdges(w, h, magnitude, options.Threshold, options.Color, options.KeepStrength);
     }
 
-    /// <summary>Roberts Cross: Gx = f(x, y) − f(x+1, y+1), Gy = f(x+1, y) − f(x, y+1); büyüklük √2'ye bölünür.</summary>
     private static float[] RobertsMagnitude(float[] gray, int w, int h)
     {
         var result = new float[gray.Length];
@@ -98,9 +88,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    /// <summary>
-    /// Netleştirme çekirdeği [0 −2 0; −2 11 −2; 0 −2 0] / 3 ile elde edilen net görüntünün orijinalden mutlak farkı.
-    /// </summary>
     private static float[] SharpenDifference(float[] gray, int w, int h)
     {
         var result = new float[gray.Length];
@@ -139,10 +126,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    // =====================================================================
-    // Pusula (compass)
-    // =====================================================================
-
     public ImageData CompassEdges(ImageData source, CompassOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -152,10 +135,6 @@ public sealed partial class ImageProcessorService
         var (magnitude, _) = CompassResponse(LumaPlane(source), w, h, options.Set);
         return RenderEdges(w, h, magnitude, options.Threshold, options.Color, options.KeepStrength);
     }
-
-    // =====================================================================
-    // Açıya göre renklendirme
-    // =====================================================================
 
     public ImageData EdgeAngleMap(ImageData source, AngleMapOptions options)
     {
@@ -212,10 +191,6 @@ public sealed partial class ImageProcessorService
         return options.AppendLegend ? AppendAngleLegend(result) : result;
     }
 
-    // =====================================================================
-    // Çizgi açısı: Sobel ve pusula karşılaştırması
-    // =====================================================================
-
     public LineAngleResult MeasureLineAngle(ImageData source, CompassSet set, int threshold)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -224,8 +199,7 @@ public sealed partial class ImageProcessorService
         var gray = LumaPlane(source);
         float thr = Math.Max(threshold, 0);
 
-        // Satır başına kısmi toplamlar (paralel, sonra sırayla toplanır → deterministik sonuç).
-        var sobelRows = new double[h, 4]; // C, S, W, N
+        var sobelRows = new double[h, 4];
         var (gx, gy) = Gradients(gray, w, h, EdgeKernels.SobelX, EdgeKernels.SobelY, EdgeKernels.SobelNorm);
         Parallel.For(0, h, y =>
         {
@@ -237,8 +211,6 @@ public sealed partial class ImageProcessorService
                 double m = Math.Sqrt(x2 + y2);
                 if (m <= 0 || m < thr) continue;
 
-                // Çizgi yönü α = φ + 90° (φ: gradyan yönü). Eksenel ortalama için 2α kullanılır:
-                // m·cos 2α = −m·cos 2φ = −(Gx² − Gy²) / m,   m·sin 2α = −m·sin 2φ = −2·Gx·Gy / m
                 c -= (x2 - y2) / m;
                 s -= 2 * gx[i] * (double)gy[i] / m;
                 wsum += m;
@@ -247,7 +219,6 @@ public sealed partial class ImageProcessorService
             sobelRows[y, 0] = c; sobelRows[y, 1] = s; sobelRows[y, 2] = wsum; sobelRows[y, 3] = count;
         });
 
-        // Pusula: k. çekirdeğin gradyan yönü 45k°, çizgi yönü 45k° + 90°.
         var cos2 = new double[8];
         var sin2 = new double[8];
         for (int k = 0; k < 8; k++)
@@ -258,7 +229,7 @@ public sealed partial class ImageProcessorService
         }
 
         var (magnitude, direction) = CompassResponse(gray, w, h, set);
-        var compassRows = new double[h, 8]; // C, S, W, N, pay0, pay45, pay90, pay135
+        var compassRows = new double[h, 8];
         Parallel.For(0, h, y =>
         {
             double c = 0, s = 0, wsum = 0;
@@ -273,7 +244,7 @@ public sealed partial class ImageProcessorService
                 s += m * sin2[k];
                 wsum += m;
                 count++;
-                shares[(k + 2) % 4] += m; // çizgi yönü (45k + 90) mod 180 → 0°, 45°, 90°, 135°
+                shares[(k + 2) % 4] += m;
             }
             compassRows[y, 0] = c; compassRows[y, 1] = s; compassRows[y, 2] = wsum; compassRows[y, 3] = count;
             for (int o = 0; o < 4; o++) compassRows[y, 4 + o] = shares[o];
@@ -296,7 +267,6 @@ public sealed partial class ImageProcessorService
             totals.Select(t => weight > 0 ? t / weight : 0).ToArray());
     }
 
-    /// <summary>Satır toplamlarından eksenel ortalama: α = ½·atan2(ΣS, ΣC) ∈ [0°, 180°), tutarlılık = |Σ| / Σm.</summary>
     private static (double Angle, double Coherence, int Count) AxialMean(double[,] rows, int h)
     {
         double c = 0, s = 0, wsum = 0;
@@ -319,10 +289,6 @@ public sealed partial class ImageProcessorService
         if (angle >= 180) angle -= 180;
         return (angle, Math.Sqrt(c * c + s * s) / wsum, count);
     }
-
-    // =====================================================================
-    // İçerik tabanlı ölçekleme (seam carving)
-    // =====================================================================
 
     public ImageData SeamCarve(ImageData source, int seams) => Carve(source, seams, markOnly: false);
 
@@ -350,12 +316,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    /// <summary>
-    /// En düşük enerjili dikey dikişleri (her satırdan bir piksel, komşu satırlarda en fazla 1 sütun kayan yol)
-    /// tek tek kaldırır. Enerji: Sobel gradyan büyüklüğü √(Gx² + Gy²) / 4.
-    /// Dinamik programlama: M(x, y) = E(x, y) + min(M(x−1, y−1), M(x, y−1), M(x+1, y−1)); dikiş son satırdaki en
-    /// küçük M'den geriye izlenir. Bir dikiş kaldırılınca yalnızca dikişe komşu piksellerin enerjisi yeniden hesaplanır.
-    /// </summary>
     private static ImageData Carve(ImageData source, int seams, bool markOnly)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -369,8 +329,6 @@ public sealed partial class ImageProcessorService
         var (gx, gy) = Gradients(gray, w, h, EdgeKernels.SobelX, EdgeKernels.SobelY, EdgeKernels.SobelNorm);
         var energy = Magnitude(gx, gy, w, h);
 
-        // Her satır w genişliğinde ayrılmış alanda tutulur; dikiş kaldırıldıkça satırın sağ kısmı sola kayar.
-        // originX: mevcut pikselin kaynaktaki sütunu (çıktı ve dikiş işaretleme bunun üzerinden yapılır).
         var originX = new int[w * h];
         Parallel.For(0, h, y =>
         {
@@ -433,7 +391,6 @@ public sealed partial class ImageProcessorService
         return FromUints(outW, h, output);
     }
 
-    /// <summary>Kümülatif enerji tablosunu doldurur ve en düşük enerjili dikişi <paramref name="seam"/>'e yazar.</summary>
     private static void FindSeam(float[] energy, float[] m, int w, int h, int cw, int[] seam)
     {
         Array.Copy(energy, 0, m, 0, cw);
@@ -454,7 +411,6 @@ public sealed partial class ImageProcessorService
             cur[0] = e[0] + Math.Min(prev[0], prev[1]);
             cur[cw - 1] = e[cw - 1] + Math.Min(prev[cw - 2], prev[cw - 1]);
 
-            // İç sütunlar: üç üst komşunun en küçüğü (SIMD ile aynı anda birkaç sütun).
             int x = 1;
             for (; x + lanes <= cw - 1; x += lanes)
             {
@@ -469,7 +425,6 @@ public sealed partial class ImageProcessorService
             }
         }
 
-        // Son satırdaki en küçük değerden yukarı doğru izle (eşitlikte ortadaki, sonra soldaki tercih edilir).
         var last = m.AsSpan((h - 1) * w, cw);
         int best = 0;
         for (int x = 1; x < cw; x++)
@@ -489,7 +444,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>Mevcut (daraltılmış) görüntüde (x, y) pikselinin Sobel enerjisi; gri değerler kaynaktan okunur.</summary>
     private static float SeamEnergyAt(float[] gray, int[] originX, int w, int h, int cw, int x, int y)
     {
         int r0 = Math.Max(y - 1, 0) * w, r1 = y * w, r2 = Math.Min(y + 1, h - 1) * w;
@@ -503,10 +457,6 @@ public sealed partial class ImageProcessorService
         float gy = (v0 + 2 * v1 + v2 - v6 - 2 * v7 - v8) / EdgeKernels.SobelNorm;
         return MathF.Sqrt(gx * gx + gy * gy);
     }
-
-    // =====================================================================
-    // Test tuvali
-    // =====================================================================
 
     public ImageData CreateCanvas(int width, int height, byte gray)
     {
@@ -522,11 +472,6 @@ public sealed partial class ImageProcessorService
 
     private const int MaxCanvasSide = 8000;
 
-    // =====================================================================
-    // Ortak yardımcılar
-    // =====================================================================
-
-    /// <summary>Gri seviye (0.299 R + 0.587 G + 0.114 B) düzlemi.</summary>
     private static float[] LumaPlane(ImageData source)
     {
         int w = source.Width;
@@ -543,7 +488,6 @@ public sealed partial class ImageProcessorService
         return gray;
     }
 
-    /// <summary>İki 3×3 çekirdeğin (satır satır, üst satır y−1) korelasyonu, <paramref name="norm"/>'a bölünmüş.</summary>
     private static (float[] Gx, float[] Gy) Gradients(float[] g, int w, int h, int[] kx, int[] ky, float norm)
     {
         var gx = new float[g.Length];
@@ -580,10 +524,6 @@ public sealed partial class ImageProcessorService
         return m;
     }
 
-    /// <summary>
-    /// 8 pusula çekirdeğinin tepkileri: büyüklük = max |Gk| / norm, yön = en büyük (işaretli) tepkiyi veren k
-    /// (parlaklığın arttığı yön, k·45°).
-    /// </summary>
     private static (float[] Magnitude, byte[] Direction) CompassResponse(float[] g, int w, int h, CompassSet set)
     {
         var kernels = EdgeKernels.Compass(set).SelectMany(k => k).Select(v => (float)v).ToArray();
@@ -628,10 +568,6 @@ public sealed partial class ImageProcessorService
     private static readonly double[] CompassCos = Enumerable.Range(0, 8).Select(k => Math.Cos(k * Math.PI / 4)).ToArray();
     private static readonly double[] CompassSin = Enumerable.Range(0, 8).Select(k => Math.Sin(k * Math.PI / 4)).ToArray();
 
-    /// <summary>
-    /// Birden fazla çekirdek aynı en büyük tepkiyi verirse (ör. Kirsch'te yatay kenarın parlak tarafında K, KD ve KB
-    /// eşittir) eşit yönlerin ortasındaki yön seçilir; aksi hâlde ilk yön sonucu sistematik olarak 45° kaydırırdı.
-    /// </summary>
     private static int TieBreak(ReadOnlySpan<float> responses, float best, int first)
     {
         double sx = 0, sy = 0;
@@ -649,11 +585,10 @@ public sealed partial class ImageProcessorService
             return first;
         }
 
-        double angle = Math.Atan2(sy, sx) * 4 / Math.PI; // 45°'lik adım cinsinden
+        double angle = Math.Atan2(sy, sx) * 4 / Math.PI;
         return ((int)Math.Round(angle, MidpointRounding.AwayFromZero) % 8 + 8) % 8;
     }
 
-    /// <summary>Ayrılabilir 1D çekirdekle (önce yatay, sonra dikey) bulanıklaştırma, kenarlar clamp.</summary>
     private static float[] SeparableBlur(float[] g, int w, int h, double[] kernel)
     {
         int r = kernel.Length / 2;
@@ -684,10 +619,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    /// <summary>
-    /// Canny: Gauss → Sobel (büyüklük, yön) → non-maximum suppression → histerezis.
-    /// Dönüş: kenar pikselleri 1, diğerleri 0.
-    /// </summary>
     private static byte[] CannyMask(float[] gray, int w, int h, double sigma, int low, int high)
     {
         if (low > high) (low, high) = (high, low);
@@ -697,10 +628,8 @@ public sealed partial class ImageProcessorService
         var (gx, gy) = Gradients(smooth, w, h, EdgeKernels.SobelX, EdgeKernels.SobelY, EdgeKernels.SobelNorm);
         var magnitude = Magnitude(gx, gy, w, h);
 
-        // Non-maximum suppression: gradyan yönü 4 sektöre yuvarlanır (0°, 45°, 90°, 135°); piksel bu yöndeki iki
-        // komşusundan küçükse bastırılır. y ekseni yukarı olduğundan 45° = sağ üst (x+1, y−1).
         const float Tan22 = 0.41421356f, Tan67 = 2.41421356f;
-        var state = new byte[gray.Length]; // 0: yok, 1: zayıf, 2: güçlü
+        var state = new byte[gray.Length];
         Parallel.For(0, h, y =>
         {
             for (int x = 0; x < w; x++)
@@ -711,10 +640,10 @@ public sealed partial class ImageProcessorService
 
                 float ax = Math.Abs(gx[i]), ay = Math.Abs(gy[i]);
                 int dx, dy;
-                if (ay <= ax * Tan22) { dx = 1; dy = 0; }          // 0°: sol / sağ
-                else if (ay >= ax * Tan67) { dx = 0; dy = 1; }     // 90°: üst / alt
-                else if (gx[i] * gy[i] > 0) { dx = 1; dy = -1; }   // 45°: sağ üst / sol alt
-                else { dx = 1; dy = 1; }                           // 135°: sağ alt / sol üst
+                if (ay <= ax * Tan22) { dx = 1; dy = 0; }
+                else if (ay >= ax * Tan67) { dx = 0; dy = 1; }
+                else if (gx[i] * gy[i] > 0) { dx = 1; dy = -1; }
+                else { dx = 1; dy = 1; }
 
                 float n1 = MagnitudeAt(magnitude, w, h, x + dx, y + dy);
                 float n2 = MagnitudeAt(magnitude, w, h, x - dx, y - dy);
@@ -725,7 +654,6 @@ public sealed partial class ImageProcessorService
             }
         });
 
-        // Histerezis: güçlü piksellerden başlayıp 8-komşulukla bağlı zayıf pikselleri kenara kat.
         var stack = new Stack<int>();
         for (int i = 0; i < state.Length; i++)
         {
@@ -764,10 +692,6 @@ public sealed partial class ImageProcessorService
     private static uint EdgeForeground(EdgeColor color) =>
         color == EdgeColor.YellowOnBlack ? PixelOps.Pack(0, 255, 255, 255) : PixelOps.Pack(255, 255, 255, 255);
 
-    /// <summary>
-    /// Eşikleme: büyüklük ≥ eşik olan pikseller kenar rengiyle (şiddet korunursa büyüklük / en büyük oranında),
-    /// diğerleri siyah boyanır.
-    /// </summary>
     private static ImageData RenderEdges(int w, int h, float[] magnitude, int threshold, EdgeColor color, bool keepStrength)
     {
         float thr = Math.Max(threshold, 0);
@@ -827,10 +751,6 @@ public sealed partial class ImageProcessorService
         return new ImageData(w, h, bytes);
     }
 
-    // =====================================================================
-    // Açı-renk skalası şeridi (3×5 piksel yazı tipiyle, saf C#)
-    // =====================================================================
-
     private static readonly string[] DigitGlyphs =
     [
         "###|#.#|#.#|#.#|###", ".#.|##.|.#.|.#.|###", "###|..#|###|#..|###", "###|..#|###|..#|###",
@@ -840,10 +760,6 @@ public sealed partial class ImageProcessorService
 
     private const string DegreeGlyph = "##.|##.|...|...|...";
 
-    /// <summary>
-    /// Görüntünün altına 36 renk bloğu (her biri 10°) ve derece etiketlerinden oluşan bir skala şeridi ekler.
-    /// Etiket aralığı (10°, 30°, 90°…) görüntü genişliğine göre seçilir.
-    /// </summary>
     internal static ImageData AppendAngleLegend(ImageData image)
     {
         int w = image.Width;
@@ -874,7 +790,6 @@ public sealed partial class ImageProcessorService
             }
         }
 
-        // Etiket aralığı: "350°" sığacak en küçük adım.
         int labelWidth = 4 * 4 * scale - scale;
         int step = new[] { 10, 20, 30, 45, 90, 180 }.FirstOrDefault(s => s / 10.0 * w / 36.0 >= labelWidth + 2 * scale, 360);
         int textTop = barTop + barHeight + tick + scale;

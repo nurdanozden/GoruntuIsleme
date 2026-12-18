@@ -1,16 +1,13 @@
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Nesne sayma ve hareket algılamanın paylaştığı çizim çekirdekleri (çerçeve, etiket).</summary>
 public sealed partial class ImageProcessorService
 {
-    /// <summary>Görüntü boyutuna göre çizgi kalınlığı ve 3×5 yazı tipinin ölçeği.</summary>
     private static (int Thickness, int TextScale) MarkerSize(int w, int h) =>
     (
         Math.Clamp((int)Math.Round(Math.Min(w, h) / 500.0), 1, 6),
         Math.Clamp((int)Math.Round(Math.Min(w, h) / 200.0), 1, 12)
     );
 
-    /// <summary>[x0, x1) × [y0, y1) dikdörtgeni; görüntü dışına taşan kısım atlanır.</summary>
     private static void FillRect(uint[] dst, int w, int h, int x0, int y0, int x1, int y1, uint color)
     {
         x0 = Math.Max(0, x0);
@@ -21,7 +18,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>Kutunun (köşeler dahil) hemen dışına çerçeve çizer: nesnenin pikselini örtmez.</summary>
     private static void DrawFrame(uint[] dst, int w, int h, int x1, int y1, int x2, int y2, int thickness, uint color)
     {
         int left = x1 - thickness, top = y1 - thickness, right = x2 + 1 + thickness, bottom = y2 + 1 + thickness;
@@ -31,10 +27,6 @@ public sealed partial class ImageProcessorService
         FillRect(dst, w, h, x2 + 1, top, right, bottom, color);
     }
 
-    /// <summary>
-    /// Zemin renkli etiket. Alt kenarı <paramref name="bottom"/>'a oturur; yukarıda yer yoksa
-    /// <paramref name="fallbackTop"/>'tan aşağı çizilir.
-    /// </summary>
     private static void DrawLabel(
         uint[] dst, int w, int h, string text, int left, int bottom, int fallbackTop, int scale, uint background, uint color)
     {

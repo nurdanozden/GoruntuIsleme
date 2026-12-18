@@ -5,10 +5,6 @@ using System.Windows.Input;
 
 namespace GoruntuIsleme.Views.Behaviors;
 
-/// <summary>
-/// Sayısal giriş kutuları için: Enter'a basınca değer hemen uygulanır (odak kaybını beklemeden)
-/// ve kutuya odaklanınca tüm metin seçilir.
-/// </summary>
 public static class TextBoxBehaviors
 {
     public static readonly DependencyProperty CommitOnEnterProperty = DependencyProperty.RegisterAttached(

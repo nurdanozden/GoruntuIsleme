@@ -2,11 +2,8 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Poligon (ROI) içine bölgesel ayar.</summary>
 public sealed partial class ImageProcessorService
 {
-    // Canlı önizlemede sürgü her oynadığında maske yeniden hesaplanmasın diye son maske saklanır.
-    // PolygonRegion değişmez olduğundan referans eşitliği yeterli bir anahtardır.
     private readonly object _maskLock = new();
     private (PolygonRegion Region, int Width, int Height, byte[] Mask)? _maskCache;
 
@@ -21,7 +18,6 @@ public sealed partial class ImageProcessorService
         byte[] lutG = RegionLut(adjustment, adjustment.GreenShift);
         byte[] lutB = RegionLut(adjustment, adjustment.BlueShift);
 
-        // Çokgen dışı pikseller aynen kalsın diye kaynağın kopyası üzerinde yalnızca maskeli pikseller değişir.
         var result = source.Clone();
         byte[] src = source.Pixels;
         byte[] dst = result.Pixels;
@@ -47,7 +43,6 @@ public sealed partial class ImageProcessorService
         return result;
     }
 
-    /// <summary>Kanal LUT'u: kontrast (128 merkezli), ardından parlaklık ve kanal kaydırma; 0–255'e kırpılır.</summary>
     private static byte[] RegionLut(RegionAdjustment a, int channelShift) =>
         PixelOps.BuildLut(v => (int)Math.Round((v - 128) * a.Contrast + 128) + a.Brightness + channelShift);
 

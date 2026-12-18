@@ -4,19 +4,12 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Nesne etiketleme ve sayma: eşikleme → boşluk doldurma → açma → BFS ile 8-komşulu bağlı bileşen etiketleme →
-/// ölçüm (alan, sınır kutusu, çap, dairesellik) → sınıflandırma → çizim.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
-    // Tedavüldeki madeni paraların çapları (mm).
     private const double Lira1Mm = 26.15, Kurus50Mm = 23.85, Kurus25Mm = 20.5, Kurus10Mm = 18.5;
 
-    /// <summary>Bunun altındaki nesneler para sayılmaz (karenin değeri 0,64'tür).</summary>
     private const double MinCircularity = 0.72;
 
-    /// <summary>Bir bileşen: pikselleri BFS kuyruğunda [Start, End) aralığında bitişik durur.</summary>
     private readonly record struct Blob(
         int Start, int End, int X1, int Y1, int X2, int Y2, double CenterX, double CenterY, double Circularity)
     {
@@ -59,10 +52,6 @@ public sealed partial class ImageProcessorService
         return new ObjectCountResult(image, objects, threshold, total - blobs.Count, limits);
     }
 
-    /// <summary>
-    /// Otsu: gri histogramı sınıflar arası varyansı en büyük yapan yerden ikiye böler. Dönen eşik açık sınıfın ilk
-    /// değeridir. En iyi değer bir düzlükse (ör. siyah-beyaz görüntü) ortası alınır. Tek renkli görüntüde null.
-    /// </summary>
     private static int? OtsuThreshold(ImageData source)
     {
         var histogram = new long[256];
@@ -106,7 +95,6 @@ public sealed partial class ImageProcessorService
         return first < 0 ? null : (first + last) / 2 + 1;
     }
 
-    /// <summary>Zemin görüntünün kenarlarına değer: kenar piksellerinin çoğu açıksa nesneler koyudur.</summary>
     private static ObjectPolarity DetectPolarity(ImageData source, int threshold)
     {
         int w = source.Width, h = source.Height, light = 0, dark = 0;
@@ -132,7 +120,6 @@ public sealed partial class ImageProcessorService
         return dark > light ? ObjectPolarity.LightObjects : ObjectPolarity.DarkObjects;
     }
 
-    /// <summary>Ön plan 255. Saydam pikseller (ör. arka planı kaldırılmış görüntüde) her zaman zemindir.</summary>
     private static byte[] ThresholdMask(ImageData source, int threshold, ObjectPolarity polarity)
     {
         byte[] src = source.Pixels;
@@ -153,10 +140,6 @@ public sealed partial class ImageProcessorService
         return mask;
     }
 
-    /// <summary>
-    /// Görüntü kenarından 4-komşulukla ulaşılamayan zemin pikselleri nesne içi boşluktur; ön plana katılır.
-    /// (Nesneler 8-komşulu olduğundan zeminin 4-komşulu gezilmesi gerekir.)
-    /// </summary>
     private static void FillHoles(byte[] mask, int w, int h, int[] queue)
     {
         const byte Outside = 1;
@@ -198,11 +181,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>
-    /// BFS flood fill ile 8-komşulu bağlı bileşenler (satır satır tarama sırasıyla). Her piksel kuyruğa yalnızca bir
-    /// kez girdiği için tek bir kuyruk dizisi yeter ve her bileşenin pikselleri onda bitişik kalır.
-    /// <paramref name="mask"/> gezilirken silinir (ziyaret edildi işareti).
-    /// </summary>
     private static List<Blob> LabelComponents(byte[] mask, int w, int h, int[] queue)
     {
         var blobs = new List<Blob>();
@@ -243,7 +221,6 @@ public sealed partial class ImageProcessorService
                 }
             }
 
-            // Dairesellik: alan / ağırlık merkezinden en uzak noktaya kadar olan dairenin alanı (dönmeden etkilenmez).
             int area = tail - start;
             double cx = (double)sumX / area, cy = (double)sumY / area, maxSquared = 0;
             for (int i = start; i < tail; i++)
@@ -251,7 +228,7 @@ public sealed partial class ImageProcessorService
                 double dx = queue[i] % w - cx, dy = queue[i] / w - cy;
                 maxSquared = Math.Max(maxSquared, dx * dx + dy * dy);
             }
-            double radius = Math.Sqrt(maxSquared) + 0.5; // piksel merkezinden kenarına
+            double radius = Math.Sqrt(maxSquared) + 0.5;
             blobs.Add(new Blob(start, tail, x1, y1, x2, y2, cx, cy, area / (Math.PI * radius * radius)));
         }
         return blobs;
@@ -286,7 +263,7 @@ public sealed partial class ImageProcessorService
                     _ => throw new ArgumentOutOfRangeException(nameof(classifier), ratio.Largest, null),
                 };
                 double pixelsPerMm = largest / millimetres;
-                from25 = (Kurus10Mm + Kurus25Mm) / 2 * pixelsPerMm; // daha küçüğü 25 Kr değildir (ör. 10 Kr)
+                from25 = (Kurus10Mm + Kurus25Mm) / 2 * pixelsPerMm;
                 from50 = (Kurus25Mm + Kurus50Mm) / 2 * pixelsPerMm;
                 from1 = (Kurus50Mm + Lira1Mm) / 2 * pixelsPerMm;
                 break;
@@ -303,11 +280,6 @@ public sealed partial class ImageProcessorService
         return (classes, (from50, from1));
     }
 
-    /// <summary>
-    /// Yazı / tura tahmini: paranın iç dairesindeki (yarıçapın %70'i) ortalama kenar büyüklüğü kabartma yoğunluğudur.
-    /// Yoğunluklar iki gruba ayrılır; rakam ve motiflerle dolu yüz (yazı) yoğun, portreli yüz (tura) seyrek kabul edilir.
-    /// Gruplar birbirine çok yakınsa paraların hepsi aynı yüzdür.
-    /// </summary>
     private static CoinFace?[] EstimateFaces(ImageData source, List<Blob> blobs, ObjectClass[] classes, bool swap)
     {
         int w = source.Width, h = source.Height;
@@ -334,8 +306,6 @@ public sealed partial class ImageProcessorService
             coins.Add((k, count == 0 ? 0 : sum / count));
         }
 
-        // Kabartma türden türe değiştiği için her para önce kendi türündekilerle karşılaştırılır. Türünde tek kalan veya
-        // türü iki gruba ayrılmayan paralar, tüm paraların sınırına göre değerlendirilir.
         var faces = new CoinFace?[blobs.Count];
         double? overall = SplitDensities(coins.Select(c => c.Density));
         foreach (var group in coins.GroupBy(c => classes[c.Index]))
@@ -349,7 +319,6 @@ public sealed partial class ImageProcessorService
         return faces;
     }
 
-    /// <summary>Değerleri, aradaki varyansı en büyük yapan yerden ikiye böler; belirgin iki grup yoksa null.</summary>
     private static double? SplitDensities(IEnumerable<double> values)
     {
         const double MinRatio = 1.15;
@@ -369,20 +338,14 @@ public sealed partial class ImageProcessorService
         return split;
     }
 
-    // =====================================================================
-    // Çizim
-    // =====================================================================
-
-    /// <summary>Sınıfın çerçeve rengi (sonuç kutusunda "turuncu çerçeve" gibi açıklanır).</summary>
     private static (byte R, byte G, byte B) FrameColor(ObjectClass type) => type switch
     {
-        ObjectClass.Walnut or ObjectClass.Kurus50 => (229, 106, 16),  // turuncu
-        ObjectClass.Hazelnut or ObjectClass.Kurus25 => (30, 150, 80), // yeşil
-        ObjectClass.Lira1 => (62, 99, 221),                           // mavi
-        _ => (120, 120, 128),                                         // gri
+        ObjectClass.Walnut or ObjectClass.Kurus50 => (229, 106, 16),
+        ObjectClass.Hazelnut or ObjectClass.Kurus25 => (30, 150, 80),
+        ObjectClass.Lira1 => (62, 99, 221),
+        _ => (120, 120, 128),
     };
 
-    /// <summary>Her nesneyi ayrı bir renkle boyar; sınır kutusunu ve numarasını sınıfının rengiyle çizer.</summary>
     private static ImageData DrawObjects(
         ImageData source, IReadOnlyList<DetectedObject> objects, IReadOnlyList<Blob> blobs, int[] queue, bool blackBackground)
     {
@@ -426,10 +389,6 @@ public sealed partial class ImageProcessorService
         return FromUints(w, h, dst);
     }
 
-    /// <summary>
-    /// Birbirinden farklı rastgele canlı renkler: ton altın oranla ilerler (art arda gelenler uzak düşer), doygunluk ve
-    /// parlaklık rastgeledir. Tohum sabittir; böylece sürgü oynatılırken önizlemenin renkleri titremez.
-    /// </summary>
     private static uint[] RandomColors(int count)
     {
         var random = new Random(8);
@@ -444,7 +403,6 @@ public sealed partial class ImageProcessorService
                 double saturation = 0.55 + 0.45 * random.NextDouble();
                 double value = 0.7 + 0.3 * random.NextDouble();
 
-                // HSV → RGB: n = 5, 3, 1 sırasıyla R, G, B kanalını verir.
                 byte Channel(int n)
                 {
                     double k = (n + hue * 6) % 6;

@@ -4,7 +4,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Morfoloji, nesne sayma ve arka plan kartları.</summary>
 public static partial class OperationCatalog
 {
     private static ChoiceParameter StructuringElementChoice(string key, string label) => new(key, label,
@@ -15,10 +14,6 @@ public static partial class OperationCatalog
 
     private static string ElementName(StructuringElement element) =>
         element == StructuringElement.Square ? "kare" : "artı";
-
-    // =====================================================================
-    // Morfolojik filtreler
-    // =====================================================================
 
     private static ImageTool MorphologyTool(IImageProcessorService p)
     {
@@ -83,10 +78,6 @@ public static partial class OperationCatalog
             HistogramRanges = histogramRanges,
         };
     }
-
-    // =====================================================================
-    // Arka plan çıkarma ve birleştirme
-    // =====================================================================
 
     private static ImageTool BackgroundTool(IImageProcessorService p)
     {

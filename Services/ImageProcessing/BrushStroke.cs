@@ -4,19 +4,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Bir fırça darbesi (blur veya sharpen; fare basılıp bırakılana kadar). Darbe boyunca fırça damgaları <see cref="Result"/>
-/// üzerine işlenir; kaynak görüntü değişmez.
-/// </summary>
-/// <remarks>
-/// Her damgada fırçanın altındaki dikdörtgen, darbe BAŞINDAKİ görüntüden seçilen filtreyle (bulanıklaştırma veya
-/// netleştirme) işlenir ve
-/// pikseller şu ağırlıkla harmanlanır (alpha blending):
-/// <code>sonuç = orijinal · (1 − w) + filtrelenmiş · w</code>
-/// w, iç bölgede 1'dir; "kenar %" kadarlık dış halkada merkezden uzaklaştıkça doğrusal olarak 0'a iner.
-/// Her piksel için darbe boyunca ulaşılan en büyük w saklanır (kapsama haritası); böylece fare aynı yerden
-/// tekrar geçse de etki seçilen filtreden fazla olmaz. Yeni bir darbe bir öncekinin üzerine eklenir.
-/// </remarks>
 public sealed class BrushStroke
 {
     private readonly ImageData _source;
@@ -43,18 +30,12 @@ public sealed class BrushStroke
 
     public BrushOptions Options { get; }
 
-    /// <summary>Darbenin işlendiği çalışma kopyası.</summary>
     public ImageData Result { get; }
 
     public int DabCount { get; private set; }
 
-    /// <summary>Damgaların toplam hesaplama süresi.</summary>
     public TimeSpan Elapsed => _stopwatch.Elapsed;
 
-    /// <summary>
-    /// Fırçayı <paramref name="point"/>'e götürür: ilk çağrıda tek damga, sonrakilerde son damgadan bu noktaya
-    /// kadar çizgi boyunca eşit aralıklı damgalar basılır. Değişen bölgeyi döndürür (değişiklik yoksa boş).
-    /// </summary>
     public PixelRect StrokeTo(PointD point)
     {
         _stopwatch.Start();
@@ -67,7 +48,6 @@ public sealed class BrushStroke
                 return Dab(point);
             }
 
-            // Damgalar arası mesafe fırça boyutunun ~%15'i: kenar geçişi kesintisiz görünür.
             double spacing = Math.Max(1.5, Options.Size * 0.15);
             double dx = point.X - from.X;
             double dy = point.Y - from.Y;
@@ -95,10 +75,6 @@ public sealed class BrushStroke
         }
     }
 
-    /// <summary>
-    /// Düz çizgi modu: darbenin o ana kadar boyadığı her şey geri alınır ve ilk noktadan <paramref name="point"/>'e
-    /// tek bir doğru parçası çizilir. Ekranda yenilenmesi gereken bölgeyi (silinen + yeni çizilen) döndürür.
-    /// </summary>
     public PixelRect LineTo(PointD point)
     {
         if (_first is not { } start)
@@ -165,7 +141,6 @@ public sealed class BrushStroke
                 double px = Math.Abs(x + 0.5 - c.X);
                 double d = circle ? Math.Sqrt(px * px + py * py) : Math.Max(px, py);
 
-                // Ağırlık: iç bölge 1, kenar halkasında doğrusal azalma, dışarıda 0.
                 double weight = d <= inner ? 1 : d >= radius ? 0 : (radius - d) / (radius - inner);
                 byte coverage = (byte)(weight * 255 + 0.5);
                 int i = y * w + x;
@@ -182,7 +157,6 @@ public sealed class BrushStroke
         return rect;
     }
 
-    /// <summary>Kanal başına a · (1 − t) + b · t, t = coverage / 255.</summary>
     private static uint Blend(uint a, uint b, int t)
     {
         int u = 255 - t;

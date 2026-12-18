@@ -6,15 +6,8 @@ using GoruntuIsleme.ViewModels;
 
 namespace GoruntuIsleme.Views.Controls;
 
-/// <summary>
-/// Geometrik araçların görüntü üzerindeki etkileşim önizlemesini (<see cref="CanvasOverlayScene"/>) çizen
-/// saydam katman: tıklanan noktalar, taşıma oku, aynalama ekseni, kesikli kırpma dikdörtgeni, döndürme
-/// merkezi (+), dönen çerçeve ve perspektif dörtgenleri. Koordinatlar görüntü PİKSEL koordinatlarındadır ve
-/// katmanın gerçek boyutuna ölçeklenir. Fare olaylarını almaz.
-/// </summary>
 public sealed class CanvasOverlay : FrameworkElement
 {
-    /// <summary>Bir renk tonunun fırça ve kalemleri.</summary>
     private sealed class Palette
     {
         public Palette(Color color)
@@ -38,8 +31,8 @@ public sealed class CanvasOverlay : FrameworkElement
         public Pen RingPen { get; }
     }
 
-    private static readonly Palette AccentPalette = new(Color.FromRgb(0x5E, 0x6A, 0xD2));     // mor-mavi (uygulama vurgusu)
-    private static readonly Palette SecondaryPalette = new(Color.FromRgb(0xE5, 0x6A, 0x10));  // turuncu (hedef noktaları)
+    private static readonly Palette AccentPalette = new(Color.FromRgb(0x5E, 0x6A, 0xD2));
+    private static readonly Palette SecondaryPalette = new(Color.FromRgb(0xE5, 0x6A, 0x10));
     private static readonly Brush WhiteBrush = Frozen(new SolidColorBrush(Colors.White));
     private static readonly Pen HaloPen = Frozen(new Pen(Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF))), 3.5)
         { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
@@ -70,7 +63,6 @@ public sealed class CanvasOverlay : FrameworkElement
         double sy = ActualHeight / ImagePixelHeight;
         Point ToScreen(PointD p) => new(p.X * sx, p.Y * sy);
 
-        // Katmanlar: çizgiler/alanlar → işaretçiler → etiketler (etiketler her zaman üstte okunur kalsın).
         foreach (var shape in scene.Shapes)
         {
             switch (shape)
@@ -153,7 +145,7 @@ public sealed class CanvasOverlay : FrameworkElement
         {
             Shape(AccentPalette.FaintPen, innerX, innerY);
         }
-        dc.DrawEllipse(AccentPalette.Brush, null, c, 1.5, 1.5); // merkez noktası
+        dc.DrawEllipse(AccentPalette.Brush, null, c, 1.5, 1.5);
     }
 
     private static void DrawSegment(DrawingContext dc, Point a, Point b, OverlayLineStyle style, Palette palette)
@@ -161,7 +153,7 @@ public sealed class CanvasOverlay : FrameworkElement
         switch (style)
         {
             case OverlayLineStyle.Faint:
-                dc.DrawLine(palette.FaintPen, a, b); // soluk çizgide hale yok: ana şekillerin önüne geçmesin
+                dc.DrawLine(palette.FaintPen, a, b);
                 break;
             case OverlayLineStyle.Arrow:
                 dc.DrawLine(HaloPen, a, b);
@@ -169,7 +161,6 @@ public sealed class CanvasOverlay : FrameworkElement
                 var d = b - a;
                 if (d.Length > 6)
                 {
-                    // Ok başı: uçtan geriye ±28° açıyla iki kısa çizgi.
                     d.Normalize();
                     var left = Rotate(d, 152) * 11;
                     var right = Rotate(d, -152) * 11;
@@ -194,7 +185,6 @@ public sealed class CanvasOverlay : FrameworkElement
             return;
         }
 
-        // Renkli dolu daire içinde beyaz etiket ("1", "2", "A", "a" …).
         dc.DrawEllipse(palette.Brush, MarkerPen, p, 8, 8);
         var text = CreateText(label, 10.5, WhiteBrush);
         dc.DrawText(text, new Point(p.X - text.Width / 2, p.Y - text.Height / 2));
@@ -216,7 +206,6 @@ public sealed class CanvasOverlay : FrameworkElement
         dc.Pop();
     }
 
-    /// <summary>Noktanın sağ altına (sığmazsa diğer yanına) yarı saydam vurgu zeminli etiket.</summary>
     private void DrawLabel(DrawingContext dc, Point anchor, string value)
     {
         var text = CreateText(value, 11, WhiteBrush);
@@ -239,7 +228,6 @@ public sealed class CanvasOverlay : FrameworkElement
         new(value, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelTypeface, size, brush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
-    /// <summary>A–B doğrusunu (her iki yönde sonsuz) görüntü dikdörtgenine kırpar (Liang–Barsky).</summary>
     private static bool ClipToImage(PointD a, PointD b, double width, double height, out PointD p0, out PointD p1)
     {
         p0 = p1 = default;
@@ -252,7 +240,7 @@ public sealed class CanvasOverlay : FrameworkElement
         {
             if (Math.Abs(p) < 1e-12)
             {
-                if (q < 0) return false; // sınıra paralel ve dışında
+                if (q < 0) return false;
                 continue;
             }
 

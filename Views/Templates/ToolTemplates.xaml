@@ -3,8 +3,6 @@
                     xmlns:tools="clr-namespace:GoruntuIsleme.ViewModels.Tools"
                     xmlns:behaviors="clr-namespace:GoruntuIsleme.Views.Behaviors">
 
-    <!-- ===================== Parametre: slider + hazır değerler (+ sayısal kutu) =====================
-         Tamsayı ve ondalık parametrelerin ortak tabanı için tanımlıdır; WPF türetilmiş türlere de uygular. -->
     <DataTemplate DataType="{x:Type tools:RangeParameterViewModel}">
         <StackPanel Margin="0,2,0,12">
             <DockPanel Margin="0,0,0,3" MinHeight="24">
@@ -21,7 +19,6 @@
                            VerticalAlignment="Center" />
             </DockPanel>
 
-            <!-- Minimum/Maximum, Value'dan önce bağlanmalı (aksi hâlde değer varsayılan aralığa kırpılır) -->
             <Slider Style="{StaticResource FlatSliderStyle}"
                     Minimum="{Binding Minimum, Mode=OneTime}"
                     Maximum="{Binding Maximum, Mode=OneTime}"
@@ -54,7 +51,6 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- ===================== Parametre: segment seçim ===================== -->
     <DataTemplate DataType="{x:Type tools:ChoiceParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
@@ -75,7 +71,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: poligon seçimi (ROI) ===================== -->
     <DataTemplate DataType="{x:Type tools:RegionParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -93,14 +88,12 @@
                 <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Temizle"
                         Command="{Binding Roi.ClearCommand}" ToolTip="Bölgeyi siler" />
             </UniformGrid>
-            <!-- Kullanım ipucu yalnızca çizim sırasında gösterilir -->
             <TextBlock Text="İşlenmiş görüntüye tıklayarak köşe ekleyin. Bitirmek için sağ tıklayın, vazgeçmek için Esc."
                        Visibility="{Binding Roi.IsDrawing, Converter={StaticResource BoolToVisibility}}"
                        FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: onay kutusu ===================== -->
     <DataTemplate DataType="{x:Type tools:BoolParameterViewModel}">
         <CheckBox Style="{StaticResource FlatCheckBoxStyle}" Margin="0,0,0,12"
                   IsChecked="{Binding Value, Mode=TwoWay}"
@@ -109,7 +102,6 @@
         </CheckBox>
     </DataTemplate>
 
-    <!-- ===================== Parametre: bit maskesi (8 onay kutusu) ===================== -->
     <DataTemplate DataType="{x:Type tools:BitMaskParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -148,7 +140,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: görüntü üzerinde fareyle seçim ===================== -->
     <DataTemplate DataType="{x:Type tools:CanvasPickParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -179,7 +170,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: görüntü üzerinde N nokta seçimi (perspektif) ===================== -->
     <DataTemplate DataType="{x:Type tools:PointSetParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -203,7 +193,6 @@
             </UniformGrid>
             <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
-            <!-- Seçilen köşelerle ilgili uyarı (ör. köşeler aynı çizgi üzerinde) -->
             <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="6" Background="{StaticResource HoverBrush}"
                     Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}">
                 <TextBlock Text="{Binding DetailText}" FontSize="12"
@@ -212,7 +201,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: bilgi satırı ===================== -->
     <DataTemplate DataType="{x:Type tools:InfoParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
@@ -223,7 +211,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: diğer ayarları değiştiren buton ===================== -->
     <DataTemplate DataType="{x:Type tools:ButtonParameterViewModel}">
         <Button Style="{StaticResource ActionButtonStyle}" Margin="0,0,0,12"
                 Command="{Binding Command}" ToolTip="{Binding ToolTip}"
@@ -235,7 +222,6 @@
         </Button>
     </DataTemplate>
 
-    <!-- ===================== Parametre: blur fırçası ===================== -->
     <DataTemplate DataType="{x:Type tools:BrushParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -257,7 +243,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: renk skalası (açı → renk) ===================== -->
     <DataTemplate DataType="{x:Type tools:LegendParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
@@ -286,7 +271,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Sonuç içeriği: ipucu + kutucuklar + ayrıntı (ölçüm ve sonuç parametrelerinde ortak) ===================== -->
     <DataTemplate x:Key="ResultContentTemplate">
         <StackPanel>
             <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
@@ -325,7 +309,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: aksiyonun sonucu (ör. ceviz / fındık sayıları) ===================== -->
     <DataTemplate DataType="{x:Type tools:ResultParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -338,7 +321,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: görüntüden renk seçimi (damlalık) ===================== -->
     <DataTemplate DataType="{x:Type tools:ColorPickParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -372,7 +354,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: paletten renk ===================== -->
     <DataTemplate DataType="{x:Type tools:ColorParameterViewModel}">
         <DockPanel Margin="0,0,0,12">
             <Button DockPanel.Dock="Right" Style="{StaticResource ActionButtonStyle}" Padding="12,0" Content="Değiştir"
@@ -386,7 +367,6 @@
         </DockPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: renk noktaları (siyah-beyaz renklendirme) ===================== -->
     <DataTemplate DataType="{x:Type tools:ColorHintsParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
@@ -426,7 +406,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: dosyadan ikinci görüntü ===================== -->
     <DataTemplate DataType="{x:Type tools:ImageFileParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -454,7 +433,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: metin kutusu (filigran yazısı) ===================== -->
     <DataTemplate DataType="{x:Type tools:TextParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -464,7 +442,6 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: ölçüm (buton + sonuç kutucukları) ===================== -->
     <DataTemplate DataType="{x:Type tools:AnalysisParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
@@ -484,12 +461,10 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- Koşullu parametreler (ör. yalnız RGB modunda görünen sınırlar) -->
     <Style x:Key="ParameterContainerStyle" TargetType="ContentPresenter">
         <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}" />
     </Style>
 
-    <!-- ===================== Araç kartı ===================== -->
     <DataTemplate DataType="{x:Type tools:ToolViewModel}">
         <Border x:Name="Card" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent"
                 Background="Transparent" Margin="0,0,0,4"
@@ -524,7 +499,6 @@
                     <ItemsControl ItemsSource="{Binding PinnedParameters}" Focusable="False"
                                   ItemContainerStyle="{StaticResource ParameterContainerStyle}" />
 
-                    <!-- Sekmeler (yalnızca sekmeli kartlarda) -->
                     <Border Background="{StaticResource HoverBrush}" CornerRadius="7" Padding="2" Margin="0,0,0,12"
                             Visibility="{Binding HasTabs, Converter={StaticResource BoolToVisibility}}">
                         <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
@@ -546,7 +520,6 @@
                     <ItemsControl ItemsSource="{Binding BodyParameters}" Focusable="False"
                                   ItemContainerStyle="{StaticResource ParameterContainerStyle}" />
 
-                    <!-- Gelişmiş ayarlar: yalnızca isteyen açsın -->
                     <StackPanel Visibility="{Binding HasVisibleAdvanced, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,12">
                         <ToggleButton Style="{StaticResource DisclosureToggleStyle}" Content="Gelişmiş ayarlar" HorizontalAlignment="Left"
                                       IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}" />

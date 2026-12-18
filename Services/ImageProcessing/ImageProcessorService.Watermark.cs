@@ -2,12 +2,10 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Döndürülmüş, saydam yazı filigranı: harf dış hatları → örtme maskesi → piksel harmanlama.</summary>
 public sealed partial class ImageProcessorService
 {
     private sealed record CachedOutline(string Text, double Size, TextOutline? Outline);
 
-    // Son yazının dış hatları: açı, saydamlık veya renk sürgüsü oynatılırken yeniden üretilmez.
     private CachedOutline? _outlineCache;
 
     public ImageData AddWatermark(ImageData source, WatermarkOptions options)
@@ -34,7 +32,6 @@ public sealed partial class ImageProcessorService
         double halfH = (outline.Width * Math.Abs(sin) + outline.Height * Math.Abs(cos)) / 2;
         var raster = new CoverageRasterizer(w, h);
 
-        // (u, v): yazının kendi eksenlerinde, görüntü ortasına göre konumu. y aşağı arttığından pozitif açı saat yönüdür.
         void Stamp(double u, double v)
         {
             double cx = w / 2.0 + u * cos - v * sin, cy = h / 2.0 + u * sin + v * cos;
@@ -54,11 +51,11 @@ public sealed partial class ImageProcessorService
         {
             double gap = Math.Max(1, options.TileGap * options.FontSize);
             double stepU = outline.Width + gap, stepV = outline.Height + gap;
-            double reach = Math.Sqrt((double)w * w + (double)h * h) / 2; // her açıda köşelere ulaşan yarıçap
+            double reach = Math.Sqrt((double)w * w + (double)h * h) / 2;
             int rows = (int)Math.Ceiling(reach / stepV) + 1, columns = (int)Math.Ceiling(reach / stepU) + 1;
             for (int j = -rows; j <= rows; j++)
             {
-                double shift = j % 2 == 0 ? 0 : stepU / 2; // tuğla düzeni
+                double shift = j % 2 == 0 ? 0 : stepU / 2;
                 for (int i = -columns; i <= columns; i++)
                 {
                     Stamp(i * stepU + shift, j * stepV);
@@ -78,7 +75,6 @@ public sealed partial class ImageProcessorService
                 float a = coverage[x] * opacity;
                 if (a < 1f / 512) continue;
 
-                // Yazı üstte: sonuç = renk · a + zemin · (1 − a); saydam zeminde alfa da birleşir.
                 float under = dst[d + PixelOps.OffsetA] / 255f * (1 - a), alpha = a + under;
                 dst[d + PixelOps.OffsetB] = ToByte((b * a + dst[d + PixelOps.OffsetB] * under) / alpha);
                 dst[d + PixelOps.OffsetG] = ToByte((g * a + dst[d + PixelOps.OffsetG] * under) / alpha);

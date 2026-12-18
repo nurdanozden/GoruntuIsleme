@@ -4,10 +4,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// İki görüntü aritmetiği: toplama / harmanlama ve mutlak farkla hareket algılama. İkinci görüntü birincinin boyutuna
-/// getirilir. Saydam pikseller siyah (0) sayılır: kanal değeri alfayla çarpılarak okunur.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData ResizeTo(ImageData source, int width, int height)
@@ -17,10 +13,6 @@ public sealed partial class ImageProcessorService
             ? source
             : Resample(source, 0, 0, source.Width, source.Height, width, height);
     }
-
-    // =====================================================================
-    // Toplama
-    // =====================================================================
 
     public AdditionResult AddImages(ImageData first, ImageData second, AdditionOptions options)
     {
@@ -36,8 +28,6 @@ public sealed partial class ImageProcessorService
         {
             AdditionMode.Weighted => (options.Alpha, options.Beta),
 
-            // Her görüntü diğerinin parlaklık payı kadar ağırlık alır: α·avg1 = β·avg2 ve α + β = 1.
-            // Böylece ikisi sonuca eşit parlaklık katar ve toplam 255'i aşamaz.
             AdditionMode.BrightnessBalanced => avg1 + avg2 > 0
                 ? (avg2 / (avg1 + avg2), avg1 / (avg1 + avg2))
                 : (0.5, 0.5),
@@ -46,7 +36,6 @@ public sealed partial class ImageProcessorService
             _ => throw new ArgumentOutOfRangeException(nameof(options), options.Mode, null),
         };
 
-        // 1. geçiş: kırpılmamış toplamın en küçük / en büyük değeri ve 255'i aşan değer sayısı.
         byte[] p1 = first.Pixels, p2 = second.Pixels;
         int stride = first.Stride;
         float a = (float)alpha, b = (float)beta;
@@ -69,7 +58,6 @@ public sealed partial class ImageProcessorService
         });
         float low = rows.Min(r => r.Min), high = rows.Max(r => r.Max);
 
-        // 2. geçiş: kırpma veya min-max. Tüm kanallarda aynı min ve max kullanılır, renk dengesi bozulmaz.
         bool normalize = options.Mode == AdditionMode.Normalized && high > low;
         float offset = normalize ? low : 0, scale = normalize ? 255f / (high - low) : 1;
         var result = first.CreateEmptyLike();
@@ -90,14 +78,12 @@ public sealed partial class ImageProcessorService
         return new AdditionResult(result, alpha, beta, avg1, avg2, low, high, clippedRatio);
     }
 
-    /// <summary>Kanalın siyah zemin üzerindeki değeri (opak pikselde kendisi).</summary>
     private static int OverBlack(byte[] pixels, int pixel, int channel)
     {
         int alpha = pixels[pixel + PixelOps.OffsetA];
         return alpha == 255 ? pixels[pixel + channel] : (pixels[pixel + channel] * alpha + 127) / 255;
     }
 
-    /// <summary>Ortalama parlaklık (luminans), 0–255.</summary>
     private static double MeanLuma(ImageData image)
     {
         byte[] src = image.Pixels;
@@ -117,10 +103,6 @@ public sealed partial class ImageProcessorService
         return sums.Sum() / ((double)image.Width * image.Height);
     }
 
-    // =====================================================================
-    // Çıkarma ve hareket algılama
-    // =====================================================================
-
     public MotionResult DetectMotion(ImageData source, ImageData reference, MotionOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -130,8 +112,6 @@ public sealed partial class ImageProcessorService
         int w = source.Width, h = source.Height;
         reference = ResizeTo(reference, w, h);
 
-        // |P1 − P2| kanal başına alınır; karar en çok değişen kanala göre verilir. Yalnız griye bakılsaydı
-        // parlaklığı zemine yakın ama rengi farklı nesneler kaçardı.
         byte[] p1 = source.Pixels, p2 = reference.Pixels;
         var mask = new byte[w * h];
         var difference = options.View == MotionView.Difference ? source.CreateEmptyLike() : null;
@@ -170,7 +150,6 @@ public sealed partial class ImageProcessorService
             blobs.RemoveAll(b => b.Area < 0.2 * (b.X2 - b.X1 + 1) * (b.Y2 - b.Y1 + 1));
         }
 
-        // Piksel indeksleri 0 … W−1 olduğundan görüntünün tam ortası (W − 1) / 2'dir.
         double midX = (w - 1) / 2.0, midY = (h - 1) / 2.0;
         var targets = blobs
             .OrderByDescending(b => b.Area)
@@ -198,7 +177,6 @@ public sealed partial class ImageProcessorService
         var area = new PixelRect(target.X1 - mx, target.Y1 - my, target.Width + 2 * mx, target.Height + 2 * my)
             .ClampTo(source.Width, source.Height);
 
-        // Görüntü paneli küçük resimleri büyütmez; kırpılan alan en fazla ana görüntünün boyutuna kadar büyütülür.
         double zoom = Math.Clamp(Math.Min((double)source.Width / area.Width, (double)source.Height / area.Height), 1, MaxZoom);
         int w = Math.Max(1, (int)Math.Round(area.Width * zoom)), h = Math.Max(1, (int)Math.Round(area.Height * zoom));
         var crop = Crop(source, area.X, area.Y, area.Width, area.Height);
@@ -219,13 +197,12 @@ public sealed partial class ImageProcessorService
         return FromUints(w, h, dst);
     }
 
-    /// <summary>Her hedefe sınır kutusu, ağırlık merkezine kırmızı + (artikel) ve "No dx dy" etiketi çizer.</summary>
     private static ImageData DrawTargets(ImageData source, IReadOnlyList<MotionTarget> targets, bool drawDeviation)
     {
         int w = source.Width, h = source.Height;
         uint[] dst = MemoryMarshal.Cast<byte, uint>(source.Pixels.AsSpan()).ToArray();
         var (thickness, scale) = MarkerSize(w, h);
-        thickness = Math.Max(2, thickness); // ince çizgi fotoğraf dokusunda kaybolur
+        thickness = Math.Max(2, thickness);
         int half = thickness / 2;
         uint red = PixelOps.Pack(0, 0, 255, 255), blue = PixelOps.Pack(255, 120, 0, 255), white = uint.MaxValue;
 
@@ -235,7 +212,6 @@ public sealed partial class ImageProcessorService
             FillRect(dst, w, h, x - halfWidth, y - reach, x + halfWidth + 1, y + reach + 1, color);
         }
 
-        // Beyaz dış hat artının her zeminde seçilmesini sağlar.
         void Cross(int x, int y, int arm, uint color)
         {
             Bars(x, y, arm + 1, half + 1, white);
@@ -249,7 +225,6 @@ public sealed partial class ImageProcessorService
 
         if (drawDeviation && targets.Count > 0)
         {
-            // Ortadan ana hedefe önce yatay (dx), sonra dikey (dy) parça: sapma doğrudan okunur.
             int mx = (w - 1) / 2, my = (h - 1) / 2;
             int tx = (int)Math.Round(targets[0].CenterX), ty = (int)Math.Round(targets[0].CenterY);
             FillRect(dst, w, h, Math.Min(mx, tx) - half, my - half, Math.Max(mx, tx) + half + 1, my + half + 1, blue);

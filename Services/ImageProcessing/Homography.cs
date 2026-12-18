@@ -2,14 +2,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// 3×3 perspektif dönüşüm matrisi (homografi). Bir (x, y) noktası homojen koordinatlarla eşlenir:
-/// <code>
-/// [X]   [h11 h12 h13] [x]
-/// [Y] = [h21 h22 h23] [y]      u = X / W,  v = Y / W
-/// [W]   [h31 h32 h33] [1]
-/// </code>
-/// </summary>
 public readonly record struct Homography(
     double H11, double H12, double H13,
     double H21, double H22, double H23,
@@ -17,16 +9,6 @@ public readonly record struct Homography(
 {
     public static Homography Identity => new(1, 0, 0, 0, 1, 0, 0, 0, 1);
 
-    /// <summary>
-    /// 4 kaynak (x_i, y_i) → 4 hedef (u_i, v_i) eşlemesinden homografiyi hesaplar (h33 = 1).
-    /// Her nokta çifti iki doğrusal denklem verir:
-    /// <code>
-    /// h11·x + h12·y + h13 − h31·x·u − h32·y·u = u
-    /// h21·x + h22·y + h23 − h31·x·v − h32·y·v = v
-    /// </code>
-    /// Oluşan 8 × 8 sistem Gauss eliminasyonu ile çözülür.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">Noktalar tekil (çözümsüz) bir sistem oluşturuyorsa.</exception>
     public static Homography FromCorrespondences(IReadOnlyList<PointD> source, IReadOnlyList<PointD> target)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -36,7 +18,6 @@ public readonly record struct Homography(
             throw new ArgumentException("Homografi için tam olarak 4 kaynak ve 4 hedef nokta gerekir.");
         }
 
-        // Artırılmış matris [A | b], 8 satır × 9 sütun.
         var a = new double[8, 9];
         for (int i = 0; i < 4; i++)
         {
@@ -55,11 +36,6 @@ public readonly record struct Homography(
         return new Homography(h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1);
     }
 
-    /// <summary>
-    /// Kısmi pivotlamalı Gauss eliminasyonu: n × (n+1) artırılmış matristen x çözümünü döndürür.
-    /// 1) İleri eliminasyon: her sütunda mutlak değeri en büyük satır pivot seçilir (sayısal kararlılık),
-    ///    altındaki satırlardan o sütun sıfırlanır.  2) Geri yerine koyma: üst üçgen sistem aşağıdan yukarı çözülür.
-    /// </summary>
     public static double[] SolveGaussian(double[,] augmented)
     {
         int n = augmented.GetLength(0);
@@ -126,7 +102,6 @@ public readonly record struct Homography(
         return x;
     }
 
-    /// <summary>Ters matris H⁻¹ = adj(H) / det(H). Hedef → kaynak eşlemesi için kullanılır.</summary>
     public Homography Inverse()
     {
         double c11 = H22 * H33 - H23 * H32;
@@ -149,14 +124,9 @@ public readonly record struct Homography(
         return new Homography(c11 * inv, c12 * inv, c13 * inv, c21 * inv, c22 * inv, c23 * inv, c31 * inv, c32 * inv, c33 * inv);
     }
 
-    /// <summary>
-    /// Matrisi, verilen noktada W &gt; 0 olacak şekilde işaretler (H ile −H aynı dönüşümdür). Böylece
-    /// "W &gt; 0" testi, ufuk çizgisinin seçilen bölgeyle aynı tarafında kalan noktaları ayırt eder.
-    /// </summary>
     public Homography OrientedAt(PointD p) =>
         H31 * p.X + H32 * p.Y + H33 >= 0 ? this : new Homography(-H11, -H12, -H13, -H21, -H22, -H23, -H31, -H32, -H33);
 
-    /// <summary>(x, y) → (u, v). Nokta ufuk çizgisinin ötesindeyse (W ≤ 0) false döner.</summary>
     public bool TryMap(double x, double y, out double u, out double v)
     {
         double w = H31 * x + H32 * y + H33;
@@ -178,14 +148,6 @@ public readonly record struct Homography(
         return new PointD((H11 * p.X + H12 * p.Y + H13) / w, (H21 * p.X + H22 * p.Y + H23) / w);
     }
 
-    // =====================================================================
-    // Dörtgen yardımcıları
-    // =====================================================================
-
-    /// <summary>
-    /// Dörtgen kendini kesmeyen, dışbükey ve yeterince büyük değilse açıklayıcı bir hata fırlatır.
-    /// Noktalar saat yönünde veya tersinde sıralı olabilir (sıra: 1 → 2 → 3 → 4).
-    /// </summary>
     public static void ValidateQuad(IReadOnlyList<PointD> quad, string name)
     {
         if (quad.Count != 4)
@@ -215,10 +177,6 @@ public readonly record struct Homography(
         }
     }
 
-    /// <summary>
-    /// 4 nokta modu için hedef dikdörtgen: genişlik = max(|12|, |43|), yükseklik = max(|14|, |23|).
-    /// Köşeler (sol üst, sağ üst, sağ alt, sol alt) sırasıyla <paramref name="origin"/>'den başlar.
-    /// </summary>
     public static (PointD[] Target, int Width, int Height) RectifiedTarget(IReadOnlyList<PointD> quad, PointD origin)
     {
         static double Dist(PointD a, PointD b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));

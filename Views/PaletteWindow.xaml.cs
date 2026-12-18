@@ -8,7 +8,6 @@ using GoruntuIsleme.ViewModels;
 
 namespace GoruntuIsleme.Views;
 
-/// <summary>Renk paleti penceresi. Code-behind yalnızca fare konumunu renge, rengi işaretçi konumuna çevirir.</summary>
 public partial class PaletteWindow : Window
 {
     private static readonly BitmapSource FieldImage = CreateField();

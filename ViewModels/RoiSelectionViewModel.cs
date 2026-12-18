@@ -5,10 +5,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels;
 
-/// <summary>
-/// İşlenmiş görüntü üzerinde fareyle çizilen poligon seçimi (ROI).
-/// Sol tık: köşe ekle · Sağ tık / çift tık: kapat · Esc: iptal.
-/// </summary>
 public sealed class RoiSelectionViewModel : ViewModelBase
 {
     private readonly List<PointD> _vertices = [];
@@ -30,7 +26,6 @@ public sealed class RoiSelectionViewModel : ViewModelBase
     public ICommand ClearCommand { get; }
     public ICommand CancelCommand { get; }
 
-    /// <summary>Seçim tamamlandığında veya temizlendiğinde tetiklenir.</summary>
     public event EventHandler? RegionChanged;
 
     public bool IsDrawing
@@ -41,17 +36,14 @@ public sealed class RoiSelectionViewModel : ViewModelBase
 
     public bool IsClosed => _region is not null;
 
-    /// <summary>Kapalı poligon; çizim sürerken veya seçim yokken null.</summary>
     public PolygonRegion? Region => _region;
 
-    /// <summary>Çizim katmanı için köşeler (görüntü piksel koordinatları). Her değişiklikte yeni liste.</summary>
     public IReadOnlyList<Point> DisplayVertices
     {
         get => _displayVertices;
         private set => SetProperty(ref _displayVertices, value);
     }
 
-    /// <summary>Çizim sırasında imlecin konumu (son köşeden imlece kesikli önizleme çizgisi için).</summary>
     public Point? HoverPoint
     {
         get => _hoverPoint;
@@ -97,7 +89,6 @@ public sealed class RoiSelectionViewModel : ViewModelBase
 
     public void ClearHover() => HoverPoint = null;
 
-    /// <summary>Çokgeni kapatır. En az 3 köşe yoksa false döner.</summary>
     public bool TryClose()
     {
         if (!_isDrawing || _vertices.Count < 3)

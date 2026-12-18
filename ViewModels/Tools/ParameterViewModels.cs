@@ -5,7 +5,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>Bir araç parametresinin arayüz durumu.</summary>
 public abstract class ParameterViewModel(OperationParameter definition) : ViewModelBase
 {
     private bool _isVisible = true;
@@ -14,34 +13,22 @@ public abstract class ParameterViewModel(OperationParameter definition) : ViewMo
     public string Key => Definition.Key;
     public string Label => Definition.Label;
 
-    /// <summary>Algoritmaya iletilecek, kutulanmış mevcut değer.</summary>
     public abstract object? CurrentValue { get; }
 
-    /// <summary>false ise aracın aksiyonları çalıştırılamaz (ör. henüz poligon seçilmedi).</summary>
     public virtual bool IsReady => true;
 
-    /// <summary><see cref="OperationParameter.VisibleWhen"/> koşuluna göre aracın ayarladığı görünürlük.</summary>
     public bool IsVisible
     {
         get => _isVisible;
         set => SetProperty(ref _isVisible, value);
     }
 
-    /// <summary>Kullanıcı değeri değiştirdiğinde (canlı önizleme ve görünürlük güncellemesi için).</summary>
     public event EventHandler? ValueChanged;
 
     protected void RaiseValueChanged() => ValueChanged?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>
-    /// Değeri programla ayarlar (ör. fareyle yapılan seçimden dx/dy veya açı yazılırken).
-    /// Tür uyumsuzsa false döner.
-    /// </summary>
     public virtual bool TrySetValue(object value) => false;
 
-    /// <summary>
-    /// Aracın herhangi bir parametresi değiştiğinde tüm değerlerin anlık görüntüsüyle çağrılır
-    /// (ör. nokta seçimi, "4 / 8 nokta" moduna göre gereken nokta sayısını günceller).
-    /// </summary>
     public virtual void OnArgumentsChanged(OperationArguments args)
     {
     }
@@ -71,7 +58,6 @@ public abstract class ParameterViewModel(OperationParameter definition) : ViewMo
     };
 }
 
-/// <summary>Seçilebilir küçük buton (hazır değer veya seçenek).</summary>
 public sealed class SelectableItemViewModel : ViewModelBase
 {
     private bool _isSelected;
@@ -96,10 +82,6 @@ public sealed class SelectableItemViewModel : ViewModelBase
     }
 }
 
-/// <summary>
-/// Slider + hazır değerler + (isteğe bağlı) sayısal kutu ile ayarlanan parametrelerin ortak tabanı.
-/// Arayüz şablonu bu tür için tanımlıdır ve tamsayı/ondalık türevlerin ikisine de uygulanır.
-/// </summary>
 public abstract class RangeParameterViewModel(OperationParameter definition) : ParameterViewModel(definition)
 {
     public abstract double Minimum { get; }
@@ -111,7 +93,6 @@ public abstract class RangeParameterViewModel(OperationParameter definition) : P
     public abstract string DisplayValue { get; }
     public abstract bool AllowTextInput { get; }
 
-    /// <summary>Sayısal kutunun metni. Geçersiz giriş yok sayılır, değer aralığa kırpılır.</summary>
     public abstract string InputText { get; set; }
 
     public IReadOnlyList<SelectableItemViewModel> Presets { get; protected set; } = [];
@@ -134,7 +115,6 @@ public abstract class RangeParameterViewModel(OperationParameter definition) : P
         RaiseValueChanged();
     }
 
-    /// <summary>Hem "1,5" hem "1.5" kabul edilir (Türkçe ve İngilizce ondalık ayırıcı).</summary>
     protected static bool TryParse(string? text, out double value) =>
         double.TryParse(text?.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
 }
@@ -188,7 +168,7 @@ public sealed class IntRangeParameterViewModel : RangeParameterViewModel
             {
                 Value = (int)Math.Round(parsed);
             }
-            OnPropertyChanged(); // kırpılan / geçersiz girişte kutuyu gerçek değere geri döndür
+            OnPropertyChanged();
         }
     }
 
@@ -274,7 +254,6 @@ public sealed class DoubleRangeParameterViewModel : RangeParameterViewModel
         return true;
     }
 
-    /// <summary>Adıma yuvarlar (kayan nokta artıklarını temizleyerek) ve aralığa kırpar.</summary>
     private double Normalize(double value)
     {
         double snapped = _parameter.Minimum + Math.Round((value - _parameter.Minimum) / _parameter.Step) * _parameter.Step;
@@ -282,7 +261,6 @@ public sealed class DoubleRangeParameterViewModel : RangeParameterViewModel
     }
 }
 
-/// <summary>Segment butonlarla seçilen sabit seçenekli parametre.</summary>
 public sealed class ChoiceParameterViewModel : ParameterViewModel
 {
     private SelectableItemViewModel _selected;
@@ -298,7 +276,6 @@ public sealed class ChoiceParameterViewModel : ParameterViewModel
 
     public IReadOnlyList<SelectableItemViewModel> Options { get; }
 
-    /// <summary>Seçenek ızgarasının sütun sayısı (fazla seçenek birden çok satıra yayılır).</summary>
     public int Columns => ((ChoiceParameter)Definition).Columns is > 0 and var c ? c : Options.Count;
 
     public override object? CurrentValue => _selected.Value;
@@ -327,7 +304,6 @@ public sealed class ChoiceParameterViewModel : ParameterViewModel
     }
 }
 
-/// <summary>Poligon seçimi (ROI). Seçimin kendisi paylaşılan <see cref="RoiSelectionViewModel"/>'dadır.</summary>
 public sealed class RegionParameterViewModel : ParameterViewModel
 {
     public RegionParameterViewModel(RegionParameter parameter, RoiSelectionViewModel roi) : base(parameter)
@@ -343,7 +319,6 @@ public sealed class RegionParameterViewModel : ParameterViewModel
     public override bool IsReady => Roi.Region is not null || ((RegionParameter)Definition).IsOptional;
 }
 
-/// <summary>Onay kutusu ile açılıp kapatılan seçenek.</summary>
 public sealed class BoolParameterViewModel : ParameterViewModel
 {
     private bool _value;
@@ -381,7 +356,6 @@ public sealed class BoolParameterViewModel : ParameterViewModel
     }
 }
 
-/// <summary>8 onay kutusu (Bit 7 … Bit 0) ve hazır seçimlerle ayarlanan bit maskesi.</summary>
 public sealed class BitMaskParameterViewModel : ParameterViewModel
 {
     private int _value;
@@ -396,7 +370,6 @@ public sealed class BitMaskParameterViewModel : ParameterViewModel
         RefreshPresets();
     }
 
-    /// <summary>İkili yazım sırasında: önce MSB (Bit 7), en son LSB (Bit 0).</summary>
     public IReadOnlyList<BitViewModel> Bits { get; }
 
     public IReadOnlyList<SelectableItemViewModel> Presets { get; }
@@ -419,7 +392,6 @@ public sealed class BitMaskParameterViewModel : ParameterViewModel
         }
     }
 
-    /// <summary>Maskenin ikili yazımı (ör. "1111 1110").</summary>
     public string DisplayValue => $"{Nibble(_value >> 4)} {Nibble(_value & 0xF)}";
 
     public override object? CurrentValue => _value;
@@ -445,7 +417,6 @@ public sealed class BitMaskParameterViewModel : ParameterViewModel
     }
 }
 
-/// <summary>Maskedeki tek bitin onay kutusu.</summary>
 public sealed class BitViewModel(BitMaskParameterViewModel owner, int bit) : ViewModelBase
 {
     public string Label { get; } = $"Bit {bit}";
@@ -466,7 +437,6 @@ public sealed class BitViewModel(BitMaskParameterViewModel owner, int bit) : Vie
     public void Refresh() => OnPropertyChanged(nameof(IsOn));
 }
 
-/// <summary>Tek satırlık metin kutusu.</summary>
 public sealed class TextParameterViewModel(TextParameter parameter) : ParameterViewModel(parameter)
 {
     private string _value = parameter.Default;
@@ -498,7 +468,6 @@ public sealed class TextParameterViewModel(TextParameter parameter) : ParameterV
     }
 }
 
-/// <summary>Yalnızca bilgi gösteren satır (ör. kullanım ipucu); metin parametreler değiştikçe yenilenir.</summary>
 public sealed class InfoParameterViewModel(InfoParameter parameter) : ParameterViewModel(parameter)
 {
     private string? _text;
@@ -522,7 +491,6 @@ public sealed class InfoParameterViewModel(InfoParameter parameter) : ParameterV
     public override void OnArgumentsChanged(OperationArguments args) => Text = parameter.Text?.Invoke(args);
 }
 
-/// <summary>Diğer parametreleri değiştiren buton (ör. iç / dış işlemlerini değiştir).</summary>
 public sealed class ButtonParameterViewModel : ParameterViewModel
 {
     public ButtonParameterViewModel(ButtonParameter parameter) : base(parameter)
@@ -536,11 +504,9 @@ public sealed class ButtonParameterViewModel : ParameterViewModel
 
     public override object? CurrentValue => null;
 
-    /// <summary>Araç kartı dinler ve tanımdaki yeni değerleri ilgili parametrelere yazar.</summary>
     public event EventHandler? Clicked;
 }
 
-/// <summary>Renk skalası (ör. açı → renk); değer taşımaz.</summary>
 public sealed class LegendParameterViewModel(LegendParameter parameter) : ParameterViewModel(parameter)
 {
     public IReadOnlyList<LegendItemViewModel> Items { get; } = parameter.Entries
@@ -572,7 +538,6 @@ public sealed class LegendItemViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>Sonuç kutucukları ve ayrıntı metni. Sonucu araç kartı <see cref="SetResult"/> ile yazar.</summary>
 public class ResultParameterViewModel(OperationParameter parameter, string hint) : ParameterViewModel(parameter)
 {
     private const string EmptyStatus = "";
@@ -624,7 +589,6 @@ public class ResultParameterViewModel(OperationParameter parameter, string hint)
         OnPropertiesChanged(nameof(CellColumns), nameof(HasResult));
     }
 
-    /// <summary>Sonuç artık gösterilen görüntüye ait değil.</summary>
     public void Clear()
     {
         if (HasResult)
@@ -634,10 +598,6 @@ public class ResultParameterViewModel(OperationParameter parameter, string hint)
     }
 }
 
-/// <summary>
-/// Görüntüyü değiştirmeyen ölçüm: buton + sonuç kutucukları. Hesabı araç kartı (ana ViewModel üzerinden)
-/// çalıştırır.
-/// </summary>
 public sealed class AnalysisParameterViewModel : ResultParameterViewModel
 {
     private bool _isRunning;
@@ -651,10 +611,8 @@ public sealed class AnalysisParameterViewModel : ResultParameterViewModel
     public string ButtonLabel => Analysis.ButtonLabel;
     public ICommand Command { get; }
 
-    /// <summary>Araç kartının belirlediği çalıştırma koşulu (görsel yüklü, meşgul değil).</summary>
     public Func<bool>? CanRun { get; set; }
 
-    /// <summary>Buton tıklandı; araç kartı hesabı başlatır.</summary>
     public event EventHandler? Requested;
 
     public void SetRunning(bool running)
@@ -673,7 +631,6 @@ public sealed class AnalysisParameterViewModel : ResultParameterViewModel
     }
 }
 
-/// <summary>Dosyadan yüklenen ikinci görüntü. Dosya seçme ve okuma ana ViewModel'de yapılır.</summary>
 public sealed class ImageFileParameterViewModel : ParameterViewModel
 {
     private LoadedImage? _value;
@@ -691,7 +648,6 @@ public sealed class ImageFileParameterViewModel : ParameterViewModel
     public ICommand LoadCommand { get; }
     public ICommand ClearCommand { get; }
 
-    /// <summary>Araç kartının belirlediği koşul (görsel yüklü, meşgul değil).</summary>
     public Func<bool>? CanLoad { get; set; }
 
     public LoadedImage? Value
@@ -713,6 +669,5 @@ public sealed class ImageFileParameterViewModel : ParameterViewModel
 
     public override object? CurrentValue => _value;
 
-    /// <summary>Buton tıklandı; araç kartı dosya seçtirip <see cref="Value"/>'yu yazar.</summary>
     public event EventHandler? LoadRequested;
 }

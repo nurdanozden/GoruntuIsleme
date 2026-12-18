@@ -13,16 +13,6 @@ using GoruntuIsleme.ViewModels.Tools;
 
 namespace GoruntuIsleme.ViewModels;
 
-/// <summary>
-/// Ana pencere. Görüntü durumu üç katmanlıdır:
-/// <list type="bullet">
-/// <item><b>Orijinal</b>: yüklenen görüntü.</item>
-/// <item><b>Mevcut</b> (<c>_current</c>): geçmişe yazılmış son işlenmiş durum; Geri Al/Yinele bunun üzerinde çalışır.</item>
-/// <item><b>Önizleme</b> (<c>_preview</c>): canlı önizlemeli bir kartta sürgü oynatılınca mevcut duruma
-/// uygulanmış geçici sonuç. Geçmişe yazılmaz; "Uygula" ile kalıcı olur, kart kapanınca kaybolur.</item>
-/// </list>
-/// İşlenmiş panel, histogram ve piksel müfettişi "gösterilen" görüntüyü (önizleme ?? mevcut) kullanır.
-/// </summary>
 public sealed class MainViewModel : ViewModelBase, IToolHost
 {
     private const string AppTitle = "Görüntü İşleme";
@@ -36,7 +26,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     private readonly IImageProcessorService _processor;
     private readonly Dictionary<string, ParameterViewModel> _sharedParameters = [];
 
-    // Süren fırça darbesi: çalışma kopyası, ekrandaki yazılabilir bitmap ve geçmiş adı.
     private BrushStroke? _stroke;
     private WriteableBitmap? _strokeBitmap;
     private string _strokeName = string.Empty;
@@ -108,7 +97,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     public ICommand LoadImageCommand { get; }
     public ICommand SaveImageCommand { get; }
 
-    /// <summary>Görüntüyü kapatıp açılış (karşılama) ekranına döner; yeni görüntü seçilebilir.</summary>
     public ICommand HomeCommand { get; }
     public ICommand ResetCommand { get; }
     public ICommand UndoCommand { get; }
@@ -117,15 +105,12 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     public ICommand OpenPaletteCommand { get; }
     public ICommand ClearSearchCommand { get; }
 
-    /// <summary>Programla gelen örnek görüntüler.</summary>
     public IReadOnlyList<SampleViewModel> Samples { get; }
     public bool HasSamples => Samples.Count > 0;
 
-    /// <summary>Panellerdeki fare hareketi/tıklaması (piksel müfettişi ve poligon çizimi).</summary>
     public ICommand OriginalPointerCommand { get; }
     public ICommand ProcessedPointerCommand { get; }
 
-    /// <summary>Esc: poligon çizimini veya görüntü üzerindeki fare seçimini iptal eder.</summary>
     public ICommand CancelInteractionCommand { get; }
 
     public IReadOnlyList<ToolCategoryViewModel> Categories { get; } = [];
@@ -138,7 +123,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     #region Araç menüsü
 
-    /// <summary>Seçili kategorinin araçları; arama yapılıyorsa tüm kategorilerden eşleşenler.</summary>
     public IReadOnlyList<ToolViewModel> VisibleTools
     {
         get => _visibleTools;
@@ -147,7 +131,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             _visibleTools = value;
             if (ExpandedTool is { } open && !value.Contains(open))
             {
-                open.IsExpanded = false; // görünmeyen kartın önizlemesi ekranda kalmasın
+                open.IsExpanded = false;
             }
             OnPropertiesChanged(nameof(VisibleTools), nameof(PanelTitle), nameof(IsSearchEmpty));
         }
@@ -217,7 +201,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         private set => SetProperty(ref _originalImage, value);
     }
 
-    /// <summary>İşlenmiş panelde gösterilen görüntü (önizleme varsa önizleme).</summary>
     public BitmapSource? ProcessedImage
     {
         get => _processedImage;
@@ -250,22 +233,18 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     public string OriginalSizeText => FormatSize(_originalData);
 
-    /// <summary>Durum çubuğunda gösterilen, işlenmiş görüntünün mevcut boyutu.</summary>
     public string ImageSizeText => DisplayedImage is { } image ? FormatSize(image) : EmptyValue;
 
-    /// <summary>İşlenmiş panel başlığındaki rozet: son işlem veya önizleme.</summary>
     public string? CurrentStateName => _preview is not null
         ? $"Önizleme: {_preview.OperationName}"
         : _current?.OperationName;
 
-    /// <summary>İşlenmiş görüntü üzerine çizilen geometrik etkileşim önizlemesi (açık kartın fare seçimi).</summary>
     public CanvasOverlayScene? CanvasOverlay
     {
         get => _canvasOverlay;
         private set => SetProperty(ref _canvasOverlay, value);
     }
 
-    /// <summary>Açık kartta fareyle seçim modu etkin (imleç artı olur).</summary>
     public bool IsCanvasPicking
     {
         get => _isCanvasPicking;
@@ -294,8 +273,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     void IToolHost.OnToolExpansionChanged(ToolViewModel tool)
     {
-        // Bölge (poligon) seçimi yalnızca bölge kullanan kart açıkken anlamlıdır: o kart kapanınca
-        // ya da bölge kullanmayan bir kart açılınca ekranda işaretli kalmasın.
         bool usesRegion = tool.Parameters.OfType<RegionParameterViewModel>().Any();
         if (tool.IsExpanded != usesRegion)
         {
@@ -309,7 +286,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
                 Categories.First(c => c.Tools.Contains(tool)).IsSelected = true;
             }
 
-            // Akordeon: aynı anda tek kart açık (kapanan kartların önizlemesi de iptal olur).
             foreach (var other in Categories.SelectMany(c => c.Tools))
             {
                 if (!ReferenceEquals(other, tool))
@@ -341,7 +317,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     {
         if (tool.IsPicking && Roi.IsDrawing)
         {
-            Roi.Clear(); // aynı anda tek fare etkileşimi
+            Roi.Clear();
         }
         if (tool.IsPreviewHidden && ReferenceEquals(tool, _previewTool))
         {
@@ -432,7 +408,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             return false;
         }
 
-        // Darbe süresince önizleme olmaz: fırça daima geçmişteki mevcut görüntünün üzerine boyar.
         InvalidatePreviewJobs();
         _preview = null;
         _previewTool = null;
@@ -518,7 +493,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         StatusMessage = $"{_strokeName} uygulandı · {FormatDuration(stroke.Elapsed)}";
     }
 
-    /// <summary>Fırçayı noktaya götürür ve yalnızca değişen dikdörtgeni ekrandaki bitmap'e yazar.</summary>
     private void PaintStroke(PointD point, bool straightLine = false)
     {
         if (_stroke is not { } stroke || _strokeBitmap is null)
@@ -562,7 +536,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         }
     }
 
-    /// <summary>Dosya iletişim kutusu, sürükle-bırak veya komut satırı argümanından görsel yükler.</summary>
     public async Task LoadImageFromPathAsync(string path)
     {
         if (IsBusy)
@@ -581,7 +554,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             _originalData = data;
             _filePath = path;
             _history.Clear();
-            _currentSize = null; // yeni görsel: tüm fare seçimleri sıfırlanır
+            _currentSize = null;
             Roi.Clear();
             Inspector.Clear();
             OriginalImage = BitmapConverter.ToBitmapSource(data);
@@ -616,7 +589,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             return;
         }
 
-        // Önizleme geçicidir; kaydedilen her zaman geçmişteki mevcut durumdur.
         var image = _current.Image;
         IsBusy = true;
         StatusMessage = "Kaydediliyor…";
@@ -643,10 +615,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     #region İşlemler, geçmiş ve canlı önizleme
 
-    /// <summary>
-    /// Algoritmayı mevcut görüntüye arka planda uygular, süresini ölçer, önceki durumu Geri Al
-    /// geçmişine ekler ve durum çubuğunu (boyut, son işlem, süre) günceller.
-    /// </summary>
     private async Task ApplyOperationAsync(ToolOperation operation)
     {
         var (historyName, apply, showResult) = operation;
@@ -655,10 +623,8 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             return;
         }
 
-        // Yarıda kalan önizleme hesaplarını geçersiz kıl; ekrandaki önizleme sonuç gelene kadar kalır.
         InvalidatePreviewJobs();
 
-        // Görüntü yokken (matristen üretme) algoritma 1×1 yer tutucu girdiyle çağrılır; girdiyi kullanmaz.
         bool generating = _current is null;
         var input = _current?.Image ?? new ImageData(1, 1, new byte[ImageData.BytesPerPixel]);
         IsBusy = true;
@@ -670,7 +636,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
             if (generating)
             {
-                // Üretilen görüntü yeni "orijinal" olur.
                 _originalData = output;
                 _filePath = null;
                 _history.Clear();
@@ -704,10 +669,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         }
     }
 
-    /// <summary>
-    /// Canlı önizleme: kart açıksa ve parametreler hazırsa, kartın işlemini mevcut görüntüye uygular
-    /// ve sonucu geçmişe yazmadan gösterir. Sürgü sürüklenirken yalnızca en güncel değer hesaplanır.
-    /// </summary>
     private void RequestPreview(ToolViewModel tool)
     {
         if (!tool.SupportsLivePreview || !tool.IsExpanded || tool.IsPreviewHidden || _current is null || _stroke is not null)
@@ -741,7 +702,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
                 var (output, elapsed) = await Task.Run(() => Measure(() => apply(input)));
                 if (epoch != _previewEpoch || !ReferenceEquals(input, _current?.Image))
                 {
-                    return; // bu arada iptal edildi veya mevcut görüntü değişti
+                    return;
                 }
 
                 _preview = new HistoryEntry(name, output);
@@ -775,7 +736,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         }
     }
 
-    /// <summary>Açık görüntüyü kapatır ve karşılama ekranına döner. İşlem yapılmışsa önce sorar.</summary>
     private void GoHome()
     {
         if (!HasImage || IsBusy)
@@ -815,7 +775,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>Orijinal görüntüye döner. Sıfırlama da geçmişe yazılır, yani Geri Al ile geri alınabilir.</summary>
     private void Reset()
     {
         if (_current is null || _originalData is null)
@@ -851,14 +810,12 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         StatusMessage = $"Yinelendi: {next.OperationName}";
     }
 
-    /// <summary>Mevcut durumu değiştirir; varsa önizleme atılır.</summary>
     private void SetCurrent(HistoryEntry entry)
     {
         _current = entry;
         var size = (entry.Image.Width, entry.Image.Height);
         if (_currentSize != size)
         {
-            // Boyut değişti (kırpma, ölçekleme, döndürme… veya geri alma): geçersiz kalan fare seçimleri temizlenir.
             _currentSize = size;
             foreach (var tool in Categories.SelectMany(c => c.Tools))
             {
@@ -871,13 +828,12 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         _previewTool = null;
         foreach (var tool in Categories.SelectMany(c => c.Tools))
         {
-            tool.ClearResults(); // sayım sonuçları önceki görüntüye aitti
+            tool.ClearResults();
         }
         ShowDisplayedImage();
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>İşlenmiş paneli, histogramı ve boyut bilgisini gösterilen görüntüye göre yeniler.</summary>
     private void ShowDisplayedImage()
     {
         var shown = DisplayedImage;
@@ -890,7 +846,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         RefreshCanvasOverlay();
     }
 
-    /// <summary>Açık kartın fare seçimi önizlemesini gösterilen görüntünün boyutuyla yeniden üretir.</summary>
     private void RefreshCanvasOverlay()
     {
         var tool = ExpandedTool;
@@ -938,14 +893,12 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             return;
         }
 
-        // Geometrik araçların fare seçimi (taşıma, eksen, kırpma, döndürme merkezi).
         if (!Roi.IsDrawing)
         {
             ExpandedTool?.HandlePointer(info, image.Width, image.Height);
             return;
         }
 
-        // Köşeler görüntü sınırları içine sıkıştırılır.
         double x = Math.Clamp(info.X, 0, image.Width);
         double y = Math.Clamp(info.Y, 0, image.Height);
         switch (info.Action)

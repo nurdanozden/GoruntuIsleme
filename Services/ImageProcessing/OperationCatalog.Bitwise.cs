@@ -3,14 +3,9 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Mantıksal işlemler ve "Bit" kategorisinin kartları.</summary>
 public static partial class OperationCatalog
 {
-    // =====================================================================
-    // Mantıksal operatörler
-    // =====================================================================
 
-    /// <summary>İkinci operandın kaynağı.</summary>
     private enum OperandSource
     {
         File,
@@ -21,7 +16,7 @@ public static partial class OperationCatalog
     private static ImageTool BitwiseTool(IImageProcessorService p)
     {
         const string Operator = "bwOperator", Source = "bwSource", Width = "bwWidth", Height = "bwHeight", X = "bwX", Y = "bwY";
-        const int Not = -1; // tek görüntüyle çalışır, ikinci görüntü veya maske gerekmez
+        const int Not = -1;
 
         static BitwiseOperator? Op(OperationArguments a) =>
             a.GetInt(Operator) == Not ? null : (BitwiseOperator)a.GetInt(Operator);
@@ -87,10 +82,6 @@ public static partial class OperationCatalog
             LivePreview = true,
         };
     }
-
-    // =====================================================================
-    // Bit düzlemleri
-    // =====================================================================
 
     private enum BitPlaneMode
     {
@@ -198,10 +189,6 @@ public static partial class OperationCatalog
             LivePreview = true,
         };
     }
-
-    // =====================================================================
-    // Bit kaydırma
-    // =====================================================================
 
     private static ImageTool BitShiftTool(IImageProcessorService p)
     {

@@ -2,7 +2,6 @@ using System.Windows.Input;
 
 namespace GoruntuIsleme.ViewModels.Infrastructure;
 
-/// <summary>Senkron komut.</summary>
 public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
 {
     public event EventHandler? CanExecuteChanged
@@ -22,7 +21,6 @@ public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) 
     }
 }
 
-/// <summary>Parametreli senkron komut (parametre <typeparamref name="T"/> türünde değilse çalışmaz).</summary>
 public sealed class RelayCommand<T>(Action<T> execute, Func<T, bool>? canExecute = null) : ICommand
 {
     public event EventHandler? CanExecuteChanged
@@ -42,10 +40,6 @@ public sealed class RelayCommand<T>(Action<T> execute, Func<T, bool>? canExecute
     }
 }
 
-/// <summary>
-/// Asenkron komut: çalışırken kendini devre dışı bırakır (çift tıklamayla iki kez tetiklenmez).
-/// Hata yönetimi, verilen delegenin sorumluluğundadır.
-/// </summary>
 public sealed class AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null) : ICommand
 {
     private bool _isRunning;

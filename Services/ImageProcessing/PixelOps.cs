@@ -3,11 +3,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Algoritmaların paylaştığı düşük seviyeli, yüksek performanslı piksel çekirdekleri.
-/// Piksel düzeni BGRA32: bayt ofsetleri B = 0, G = 1, R = 2, A = 3.
-/// Satırlar <see cref="Parallel.For(int, int, Action{int})"/> ile çok çekirdekte işlenir.
-/// </summary>
 internal static class PixelOps
 {
     public const int OffsetB = 0;
@@ -15,14 +10,8 @@ internal static class PixelOps
     public const int OffsetR = 2;
     public const int OffsetA = 3;
 
-    /// <summary>Kanalı sıfırla (kanal yeniden eşlemede "bu kanala 0 yaz").</summary>
     public const int Zero = -1;
 
-    /// <summary>
-    /// ITU-R BT.601 luminans: 0.299 R + 0.587 G + 0.114 B, yuvarlanmış.
-    /// Katsayılar 2^16 ile ölçeklenmiş tamsayılardır (19595 + 38470 + 7471 = 65536): kayan nokta kadar
-    /// doğru, ondan daha hızlı.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte Luma(byte r, byte g, byte b) => (byte)((r * 19595 + g * 38470 + b * 7471 + 32768) >> 16);
 
@@ -45,7 +34,6 @@ internal static class PixelOps
         _ => throw new ArgumentOutOfRangeException(nameof(letter), letter, null),
     };
 
-    /// <summary>0–255 aralığındaki her değer için bir çıktı hesaplayarak arama tablosu (LUT) üretir.</summary>
     public static byte[] BuildLut(Func<int, int> map)
     {
         var lut = new byte[256];
@@ -56,7 +44,6 @@ internal static class PixelOps
         return lut;
     }
 
-    /// <summary>Her kanala kendi LUT'unu uygular (alfa korunur).</summary>
     public static ImageData ApplyLut(ImageData source, byte[] lutR, byte[] lutG, byte[] lutB)
     {
         var result = source.CreateEmptyLike();
@@ -79,7 +66,6 @@ internal static class PixelOps
         return result;
     }
 
-    /// <summary>Pikseli gri tona çevirir, gri değeri LUT'tan geçirip üç kanala da yazar.</summary>
     public static ImageData MapLuma(ImageData source, byte[] lut)
     {
         var result = source.CreateEmptyLike();
@@ -103,11 +89,6 @@ internal static class PixelOps
         return result;
     }
 
-    /// <summary>
-    /// Çıktı kanallarını girdi kanallarından yeniden eşler. Her parametre, ilgili çıktı kanalına
-    /// kopyalanacak girdi bayt ofsetidir (<see cref="OffsetR"/> vb.) ya da <see cref="Zero"/>.
-    /// Kanal izolasyonu, bant bazlı gri ve kanal sırası değiştirme bu tek çekirdekle yapılır.
-    /// </summary>
     public static ImageData RemapChannels(ImageData source, int rFrom, int gFrom, int bFrom)
     {
         var result = source.CreateEmptyLike();

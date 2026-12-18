@@ -8,9 +8,6 @@ using GoruntuIsleme.Views;
 
 namespace GoruntuIsleme;
 
-/// <summary>
-/// Uygulama giriş noktası ve bağımlılıkların bir araya getirildiği yer (composition root).
-/// </summary>
 public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
@@ -27,7 +24,6 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        // "Birlikte aç" veya exe üzerine dosya sürükleme desteği
         if (e.Args.Length > 0 && viewModel.CanOpenFile(e.Args[0]))
         {
             _ = viewModel.LoadImageFromPathAsync(e.Args[0]);

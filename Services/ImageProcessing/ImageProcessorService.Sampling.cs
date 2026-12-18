@@ -3,7 +3,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Uzamsal örnekleme ve mozaikleme.</summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData NearestSample(ImageData source, int blockSize, SamplingOutput output)
@@ -11,7 +10,6 @@ public sealed partial class ImageProcessorService
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfLessThan(blockSize, 1);
 
-        // Bloğun sol üst pikseli (BGRA, 4 bayt = 1 uint) olduğu gibi kopyalanır.
         return SampleBlocks(source, blockSize, output, (src, width, x0, y0, _, _) =>
             MemoryMarshal.Cast<byte, uint>(src)[y0 * width + x0]);
     }
@@ -21,8 +19,6 @@ public sealed partial class ImageProcessorService
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfLessThan(blockSize, 1);
 
-        // Bloktaki her pikselin gri (luminans) değeri ve alfası toplanır; kenardaki eksik bloklarda
-        // gerçek piksel sayısına bölünür.
         return SampleBlocks(source, blockSize, output, (src, width, x0, y0, x1, y1) =>
         {
             long graySum = 0;
@@ -45,14 +41,8 @@ public sealed partial class ImageProcessorService
         });
     }
 
-    /// <summary>Bir bloğun [x0, x1) × [y0, y1) aralığı için tek bir BGRA piksel değeri hesaplar.</summary>
     private delegate uint BlockSampler(byte[] pixels, int width, int x0, int y0, int x1, int y1);
 
-    /// <summary>
-    /// Görüntüyü bloklara böler, her blok için <paramref name="sampler"/>'ın döndürdüğü değeri
-    /// ya bloğun tamamına (orijinal boyut) ya da tek bir piksele (küçültülmüş) yazar.
-    /// Blok satırları paralel işlenir.
-    /// </summary>
     private static ImageData SampleBlocks(ImageData source, int blockSize, SamplingOutput output, BlockSampler sampler)
     {
         int width = source.Width;

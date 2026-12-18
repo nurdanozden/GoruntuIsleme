@@ -11,7 +11,6 @@
         FontFamily="{StaticResource UiFont}" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <StackPanel Margin="20">
-        <!-- Ton (yatay) × doygunluk (dikey) alanı -->
         <Border x:Name="FieldHost" Height="200" CornerRadius="8" ClipToBounds="True" Cursor="Cross" Background="White"
                 MouseLeftButtonDown="OnFieldDown" MouseMove="OnFieldMove" MouseLeftButtonUp="OnReleased">
             <Grid>
@@ -26,7 +25,6 @@
             </Grid>
         </Border>
 
-        <!-- Açıktan koyuya şerit -->
         <DockPanel Margin="0,14,0,0">
             <TextBlock DockPanel.Dock="Left" Text="Açık" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
                        VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -48,7 +46,6 @@
             </Border>
         </DockPanel>
 
-        <!-- Seçilen renk -->
         <Grid Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="92" />
@@ -87,7 +84,6 @@
             </StackPanel>
         </Grid>
 
-        <!-- Kayıtlı renkler -->
         <TextBlock Text="Kayıtlı renkler" FontWeight="SemiBold" Margin="0,20,0,8" />
         <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Text="Beğendiğiniz renkleri “Palete Ekle” ile burada saklayın.">
             <TextBlock.Style>

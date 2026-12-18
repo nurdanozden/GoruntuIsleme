@@ -3,36 +3,26 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Netleştirme yöntemi.</summary>
 public enum SharpenMethod
 {
-    /// <summary>Konvolüsyon matrisi, 4 komşu: 3×3, k = 1 için [[0,−1,0],[−1,5,−1],[0,−1,0]].</summary>
     Laplacian4,
 
-    /// <summary>Konvolüsyon matrisi, 8 komşu: 3×3, k = 1 için [[−1,−1,−1],[−1,9,−1],[−1,−1,−1]].</summary>
     Laplacian8,
 
-    /// <summary>Orijinal + k · (Orijinal − MeanBlur).</summary>
     UnsharpMean,
 
-    /// <summary>Orijinal + k · (Orijinal − MedianBlur).</summary>
     UnsharpMedian,
 
-    /// <summary>Orijinal + k · (Orijinal − GaussBlur).</summary>
     UnsharpGauss,
 }
 
-/// <summary>Sonucun 0–255 dışına taşan (veya dar aralıkta kalan) değerlerinin yönetimi.</summary>
 public enum RangeMode
 {
-    /// <summary>0'ın altı 0, 255'in üstü 255 yapılır.</summary>
     Clamp,
 
-    /// <summary>((v − min) / (max − min)) · 255 ile tüm değerler [0, 255]'e doğrusal olarak yayılır.</summary>
     MinMaxNormalize,
 }
 
-/// <summary>Poligonun bir tarafına (iç / dış) uygulanacak işlem türü.</summary>
 public enum RegionOperation
 {
     None,
@@ -40,9 +30,6 @@ public enum RegionOperation
     Sharpen,
 }
 
-/// <summary>Netleştirme ayarları.</summary>
-/// <param name="KernelSize">Unsharp: bulanıklaştırma çekirdeği; matris yöntemleri: matrisin boyutu.</param>
-/// <param name="Amount">Netleştirme şiddeti k.</param>
 public sealed record SharpeningOptions(SharpenMethod Method, int KernelSize, double Amount, RangeMode Range = RangeMode.Clamp)
 {
     public string MethodName => Method switch
@@ -61,22 +48,15 @@ public sealed record SharpeningOptions(SharpenMethod Method, int KernelSize, dou
         (Range == RangeMode.MinMaxNormalize ? " · min-max" : "");
 }
 
-/// <summary>Netleştirme çekirdekleri ve kartta gösterilecek açıklamalar.</summary>
 public static class SharpeningKernels
 {
-    /// <summary>
-    /// Netleştirme matrisi K = δ + k · L. L (Laplacian), merkezde +4 (4-komşu) veya +8 (8-komşu) ağırlık ve bu
-    /// toplamı komşulara eşit paylaştıran negatif ağırlıklardan oluşur; Σ K = 1 olduğundan parlaklık korunur.
-    /// 3×3 ve k = 1 için klasik matrisler elde edilir. Daha büyük N'de aynı toplam ağırlık daha geniş komşuluğa
-    /// yayılır (4-komşu: yatay/dikey kollar; 8-komşu: tüm pencere).
-    /// </summary>
     public static double[,] SharpenMatrix(SharpenMethod method, int size, double k)
     {
         int c = size / 2;
         var m = new double[size, size];
         if (method == SharpenMethod.Laplacian4)
         {
-            double arm = -4.0 * k / (2 * (size - 1));   // 2(N−1) kol hücresi toplamda −4k
+            double arm = -4.0 * k / (2 * (size - 1));
             for (int i = 0; i < size; i++)
             {
                 m[c, i] = arm;
@@ -86,7 +66,7 @@ public static class SharpeningKernels
         }
         else
         {
-            double neighbor = -8.0 * k / (size * size - 1); // N²−1 komşu toplamda −8k
+            double neighbor = -8.0 * k / (size * size - 1);
             for (int j = 0; j < size; j++)
                 for (int i = 0; i < size; i++)
                     m[j, i] = neighbor;
@@ -95,20 +75,13 @@ public static class SharpeningKernels
         return m;
     }
 
-    /// <summary>Unsharp masking'de Gauss bulanıklığının σ'sı (çekirdek boyutundan: 3×3 → 0.8 … 9×9 → 1.7).</summary>
     public static double BlurSigma(int size) => 0.3 * ((size - 1) * 0.5 - 1) + 0.8;
 }
 
-/// <summary>
-/// Bir dikdörtgen bölgeye uygulanabilen yerel filtre (bulanıklaştırma veya netleştirme). Poligon ve fırça
-/// araçları bu ortak türle çalışır.
-/// </summary>
 public abstract record LocalFilter
 {
-    /// <summary>Geçmişte ve durum çubuğunda görünen kısa ad.</summary>
     public abstract string Name { get; }
 
-    /// <summary>Dikdörtgendeki filtrelenmiş pikselleri (satır satır) döndürür; komşular tüm kaynaktan okunur.</summary>
     internal abstract uint[] Apply(ImageData source, PixelRect rect);
 }
 

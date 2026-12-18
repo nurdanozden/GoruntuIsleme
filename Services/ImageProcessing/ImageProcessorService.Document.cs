@@ -2,10 +2,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Gölgeli belge temizleme: zemin ışığı büyük pencereli ortalama ile tahmin edilir, Orijinal − Zemin + 255 ile
-/// düzleştirilir (zemin → 255, yazı → koyu), ardından kontrast [0, 255]'e gerilir.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData RemoveShadow(ImageData source, ShadowRemovalOptions options)
@@ -23,7 +19,6 @@ public sealed partial class ImageProcessorService
         byte[] background = src;
         if (options.StrengthenText)
         {
-            // n × n kapama = 3×3 karenin n/2 kez yayılıp n/2 kez aşındırılması.
             for (int i = 0; i < n / 2 * 2; i++)
             {
                 background = MorphPass(
@@ -43,8 +38,6 @@ public sealed partial class ImageProcessorService
                     int difference = src[i + c] - background[i + c];
                     if (options.StrengthenText)
                     {
-                        // Işık çarpımsaldır: aynı mürekkep, zeminin yarı aydınlık olduğu yerde yarısı kadar fark verir.
-                        // Alt sınır, neredeyse siyah zeminde sensör gürültüsünün büyütülmesini önler.
                         difference = difference * 255 / Math.Max((int)background[i + c], 32);
                     }
                     dst[i + c] = (byte)Math.Clamp(difference + 255, 0, 255);
@@ -53,8 +46,6 @@ public sealed partial class ImageProcessorService
             }
         });
 
-        // Normalizasyon: [alt, 255] → [0, 255]. Alt sınır en koyu %0,5'lik dilimdir (tek bir koyu nokta belirlemesin).
-        // 155 tavanı, yazısız sayfada kâğıt dokusunun siyaha kadar gerilmesini önler.
         int low = Math.Min(DarkPercentile(flat, 0.005), 155);
         var stretch = PixelOps.BuildLut(v => (int)Math.Round((v - low) * 255.0 / (255 - low)));
         var result = PixelOps.ApplyLut(flat, stretch, stretch, stretch);
@@ -67,7 +58,6 @@ public sealed partial class ImageProcessorService
         return PixelOps.MapLuma(result, PixelOps.BuildLut(v => v >= threshold ? 255 : 0));
     }
 
-    /// <summary>Piksellerin <paramref name="ratio"/> kadarının altında kaldığı gri değer.</summary>
     private static int DarkPercentile(ImageData image, double ratio)
     {
         var histogram = new long[256];
@@ -89,17 +79,12 @@ public sealed partial class ImageProcessorService
         return 255;
     }
 
-    /// <summary>
-    /// n × n ortalama, pencere boyundan bağımsız hızda: pencere yüksekliğindeki sütun toplamları satır ilerledikçe,
-    /// bunların toplamı da satır boyunca kaydırılır. Kenarda en yakın piksel tekrarlanır.
-    /// </summary>
     private static byte[] BoxMean(byte[] src, int w, int h, int n)
     {
         const int Bpp = ImageData.BytesPerPixel;
         int stride = w * Bpp, radius = n / 2, area = n * n;
         var dst = new byte[src.Length];
 
-        // Satırlar şeritlere bölünür; her şerit kendi sütun toplamlarıyla bağımsız çalışır.
         int strips = Math.Clamp(Math.Min(Environment.ProcessorCount, h / Math.Max(n, 16)), 1, h);
         Parallel.For(0, strips, strip =>
         {

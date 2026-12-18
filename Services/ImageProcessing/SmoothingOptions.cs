@@ -2,35 +2,25 @@ using System.Globalization;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>Uzamsal yumuşatma (bulanıklaştırma) filtresi.</summary>
 public enum SmoothingFilter
 {
-    /// <summary>N × N komşuluğun aritmetik ortalaması.</summary>
     Mean,
 
-    /// <summary>Komşuluk sıralanınca ortadaki değer (tuz-biber gürültüsünü temizler, kenarları korur).</summary>
     Median,
 
-    /// <summary>2D Gauss çekirdeğiyle konvolüsyon (σ ile ayarlanır).</summary>
     Gaussian,
 
-    /// <summary>Merkez, komşularının [min, max] aralığı dışındaysa sınıra çekilir; içindeyse değişmez.</summary>
     Conservative,
 
-    /// <summary>Penceredeki en sık tekrar eden değer.</summary>
     Mode,
 
-    /// <summary>Halkadan halkaya doğrusal artan ağırlıklı (basamaklı piramit) çekirdekle konvolüsyon.</summary>
     Pyramid,
 }
 
-/// <summary>Mod filtresinde frekansı sayılan değer.</summary>
 public enum ModeBasis
 {
-    /// <summary>R, G, B kanallarının her biri için ayrı mod.</summary>
     PerChannel,
 
-    /// <summary>Parlaklığın (luminans) modu; o parlaklıktaki merkeze en yakın pikselin rengi atanır.</summary>
     Luminance,
 }
 
@@ -40,9 +30,6 @@ public enum BrushShape
     Square,
 }
 
-/// <summary>Yumuşatma ayarları.</summary>
-/// <param name="KernelSize">Tek sayı: 3, 5, 7, 9.</param>
-/// <param name="Sigma">Yalnızca Gauss: standart sapma.</param>
 public sealed record SmoothingOptions(
     SmoothingFilter Filter,
     int KernelSize,
@@ -70,16 +57,10 @@ public sealed record SmoothingOptions(
     }
 }
 
-/// <summary>Fırça (blur / sharpen) ayarları.</summary>
-/// <param name="Size">Fırçanın çapı / kenar uzunluğu (görüntü pikseli).</param>
-/// <param name="EdgePercent">Kenar yumuşatma: dış yarıçapın bu yüzdesi boyunca filtrelenmişten orijinale doğrusal geçiş.</param>
-/// <param name="Filter">Fırçanın altındaki bölgeye uygulanacak filtre (bulanıklaştırma veya netleştirme).</param>
 public sealed record BrushOptions(int Size, BrushShape Shape, int EdgePercent, LocalFilter Filter);
 
-/// <summary>Filtre çekirdeklerini (maskelerini) üretir.</summary>
 public static class SmoothingKernels
 {
-    /// <summary>1D Gauss: g(i) = exp(−(i − c)² / (2σ²)) / Σ. Ayrılabilir olduğundan 2D çekirdek g · gᵀ, art arda iki 1D geçişe eşittir.</summary>
     public static double[] Gaussian1D(int size, double sigma)
     {
         int c = size / 2;
@@ -94,10 +75,6 @@ public static class SmoothingKernels
         return g;
     }
 
-    /// <summary>
-    /// Basamaklı piramit çekirdeği: 1×1, 3×3, 5×5, 7×7 … karelerin üst üste konulmasıyla oluşur; bir hücrenin
-    /// ağırlığı onu örten kare sayısıdır = (yarıçap + 1) − max(|dx|, |dy|). En dış halka 1, merkez en yüksek.
-    /// </summary>
     public static int[,] Pyramid(int size)
     {
         int c = size / 2;

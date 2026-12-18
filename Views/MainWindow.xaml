@@ -38,7 +38,6 @@
                 <ResourceDictionary Source="Templates/ToolTemplates.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Örnek görüntüler: hem araç çubuğundaki menüde hem karşılama ekranında -->
             <DataTemplate x:Key="SampleTemplate" DataType="{x:Type vm:SampleViewModel}">
                 <Button Style="{StaticResource ActionButtonStyle}" Margin="0,0,6,6" Padding="12,0" Content="{Binding Name}"
                         Command="{Binding Command}" Click="OnSampleChosen" />
@@ -53,7 +52,6 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ===================== Kategori menüsü ===================== -->
         <Border Grid.Column="0" Background="{StaticResource RailBrush}">
             <DockPanel>
                 <Border DockPanel.Dock="Top" Width="38" Height="38" CornerRadius="11" Margin="0,16,0,18"
@@ -77,7 +75,6 @@
             </DockPanel>
         </Border>
 
-        <!-- ===================== Araç paneli ===================== -->
         <Border Grid.Column="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
                 BorderThickness="0,0,1,0">
             <DockPanel>
@@ -113,13 +110,11 @@
                            Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="18,0" />
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <!-- Kart görünümü: Views/Templates/ToolTemplates.xaml (ToolViewModel) -->
                     <ItemsControl ItemsSource="{Binding VisibleTools}" Margin="10,0,10,16" Focusable="False" />
                 </ScrollViewer>
             </DockPanel>
         </Border>
 
-        <!-- ===================== Çalışma alanı ===================== -->
         <Grid Grid.Column="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -127,7 +122,6 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Araç çubuğu -->
             <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
                     BorderThickness="0,0,0,1" Padding="14,9">
                 <DockPanel LastChildFill="False">
@@ -229,7 +223,6 @@
             <ProgressBar Grid.Row="0" VerticalAlignment="Bottom" Style="{StaticResource ThinProgressBarStyle}"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
 
-            <!-- Görüntü panelleri + histogram -->
             <Grid Grid.Row="1" Margin="14" Visibility="{Binding HasImage, Converter={StaticResource BoolToVisibility}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" MinHeight="200" />
@@ -349,7 +342,6 @@
                 </Border>
             </Grid>
 
-            <!-- Karşılama ekranı (görüntü yokken) -->
             <Border Grid.Row="1" Margin="14" CornerRadius="12" Background="{StaticResource SurfaceBrush}">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -388,12 +380,10 @@
                 </Grid>
             </Border>
 
-            <!-- Durum çubuğu -->
             <Border Grid.Row="2" Height="30" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
                     BorderThickness="0,1,0,0" Padding="16,0" TextElement.FontSize="12">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <!-- İmlecin altındaki pikselin konumu ve rengi -->
                         <TextBlock Text="X, Y" Style="{StaticResource StatusLabelStyle}" />
                         <TextBlock Text="{Binding Inspector.PositionText}" Style="{StaticResource StatusValueStyle}" MinWidth="66" />
                         <Border Width="12" Height="12" CornerRadius="3" Margin="8,0,6,0" VerticalAlignment="Center"

@@ -4,12 +4,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Uzamsal yumuşatma filtreleri. Hepsi ortak bir çekirdek olan <see cref="FilterRect"/> üzerinden çalışır:
-/// kaynak görüntünün yalnızca istenen dikdörtgeni filtrelenir, komşular ise tüm kaynaktan okunur.
-/// Böylece aynı kod tüm görüntüye, poligonun içine/dışına ve fırça darbelerine uygulanır.
-/// Kenar kuralı: görüntü dışına taşan komşular en yakın kenar pikseliyle değiştirilir (replicate / clamp).
-/// </summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData Smooth(ImageData source, SmoothingOptions options)
@@ -32,7 +26,6 @@ public sealed partial class ImageProcessorService
         ArgumentNullException.ThrowIfNull(source);
         density = Math.Clamp(density, 0, 1);
 
-        // Her piksel density/2 olasılıkla siyah (biber), density/2 olasılıkla beyaz (tuz) olur.
         var result = source.Clone();
         var px = MemoryMarshal.Cast<byte, uint>(result.Pixels.AsSpan());
         var random = new Random(seed);
@@ -47,13 +40,6 @@ public sealed partial class ImageProcessorService
 
     public BrushStroke BeginBrush(ImageData source, BrushOptions options) => new(source, options);
 
-    // =====================================================================
-    // Ortak çekirdek
-    // =====================================================================
-
-    /// <summary>
-    /// <paramref name="r"/> dikdörtgenindeki pikselleri filtreler ve satır satır (r.Width × r.Height) döndürür.
-    /// </summary>
     internal static uint[] FilterRect(ImageData source, SmoothingOptions o, PixelRect r)
     {
         ArgumentNullException.ThrowIfNull(o);
@@ -70,8 +56,6 @@ public sealed partial class ImageProcessorService
         var win = new Window(source, r, n);
         return o.Filter switch
         {
-            // Ortalama çekirdeği (her ağırlık 1/N²) ve Gauss çekirdeği (g·gᵀ) ayrılabilir: 2D konvolüsyon,
-            // önce satırlara sonra sütunlara uygulanan iki 1D konvolüsyona eşittir (N² yerine 2N işlem).
             SmoothingFilter.Mean => ConvolveSeparable(win, Enumerable.Repeat(1.0 / n, n).ToArray()),
             SmoothingFilter.Gaussian => ConvolveSeparable(win, SmoothingKernels.Gaussian1D(n, o.Sigma)),
             SmoothingFilter.Pyramid => Convolve2D(win, NormalizedPyramid(n)),
@@ -82,10 +66,6 @@ public sealed partial class ImageProcessorService
         };
     }
 
-    /// <summary>
-    /// Filtrelenecek dikdörtgen ve kenara sıkıştırılmış komşu indeksleri: (lx, ly) çıktı pikselinin penceresi
-    /// <c>Rows[ly .. ly+N−1]</c> × <c>Cols[lx .. lx+N−1]</c>'dir; merkez <c>(Cols[lx+R], Rows[ly+R])</c>.
-    /// </summary>
     private sealed class Window
     {
         public Window(ImageData source, PixelRect rect, int n)
@@ -106,13 +86,11 @@ public sealed partial class ImageProcessorService
         public int Radius { get; }
         public int[] Cols { get; }
 
-        /// <summary>Satır başlangıç indeksleri (y · W).</summary>
         public int[] Rows { get; }
 
         public Span<uint> Pixels => MemoryMarshal.Cast<byte, uint>(Source.Pixels.AsSpan());
     }
 
-    /// <summary>Mean ve Gauss: yatay 1D geçiş (ara tampon, float) ardından dikey 1D geçiş.</summary>
     private static uint[] ConvolveSeparable(Window win, double[] kernel)
     {
         int n = win.N;
@@ -164,7 +142,6 @@ public sealed partial class ImageProcessorService
         return output;
     }
 
-    /// <summary>Piramit: ayrılabilir olmayan N × N çekirdekle doğrudan 2D konvolüsyon (Σ w·p).</summary>
     private static uint[] Convolve2D(Window win, float[] kernel)
     {
         int n = win.N;
@@ -209,16 +186,10 @@ public sealed partial class ImageProcessorService
         return k;
     }
 
-    /// <summary>
-    /// Median (Huang algoritması): N² değeri her piksel için yeniden sıralamak yerine, pencerenin her kanal için
-    /// 256 kutulu histogramı (sayma sıralaması) tutulur. Pencere sağa kayarken sol sütun çıkarılır, sağ sütun
-    /// eklenir ve ortanca, "ortancadan küçük değer sayısı" izlenerek birkaç adımda güncellenir.
-    /// Sonuç, sıralayıp ortadaki (N²/2 + 1'inci) değeri almakla birebir aynıdır.
-    /// </summary>
     private static uint[] MedianFilter(Window win)
     {
         int n = win.N;
-        int k = n * n / 2;               // 0 tabanlı ortanca sırası
+        int k = n * n / 2;
         int tw = win.Rect.Width;
         var output = new uint[tw * win.Rect.Height];
 
@@ -228,8 +199,8 @@ public sealed partial class ImageProcessorService
             Span<int> hb = stackalloc int[256];
             Span<int> hg = stackalloc int[256];
             Span<int> hr = stackalloc int[256];
-            int mb = 0, mg = 0, mr = 0;   // ortanca adayları
-            int lb = 0, lg = 0, lr = 0;   // ortancadan küçük değer sayıları
+            int mb = 0, mg = 0, mr = 0;
+            int lb = 0, lg = 0, lr = 0;
 
             for (int j = 0; j < n; j++)
             {
@@ -281,7 +252,6 @@ public sealed partial class ImageProcessorService
             if (value < median) lessThan += delta;
         }
 
-        // Ortanca m için koşul: (m'den küçük sayısı) ≤ k < (m'den küçük sayısı) + hist[m]
         static void Settle(Span<int> hist, int k, ref int median, ref int lessThan)
         {
             while (lessThan > k)
@@ -297,7 +267,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>Konservatif: her kanal, merkez hariç komşuların [min, max] aralığına kırpılır.</summary>
     private static uint[] ConservativeFilter(Window win)
     {
         int n = win.N;
@@ -316,7 +285,7 @@ public sealed partial class ImageProcessorService
                     int row = win.Rows[ly + j];
                     for (int i = 0; i < n; i++)
                     {
-                        if (i == rad && j == rad) continue; // merkez karşılaştırmaya katılmaz
+                        if (i == rad && j == rad) continue;
                         uint c = s[row + win.Cols[lx + i]];
                         int b = (int)(c & 0xFF), g = (int)((c >> 8) & 0xFF), r = (int)((c >> 16) & 0xFF);
                         if (b < minB) minB = b; if (b > maxB) maxB = b;
@@ -337,10 +306,6 @@ public sealed partial class ImageProcessorService
         return output;
     }
 
-    /// <summary>
-    /// Mod (kanal bazında): her kanalda penceredeki değerlerin frekansı sayılır, en sık olan atanır.
-    /// Eşitlikte merkeze en yakın değer seçilir; böylece tüm değerler farklıysa merkez korunur.
-    /// </summary>
     private static uint[] ModeFilterPerChannel(Window win)
     {
         int n = win.N;
@@ -375,7 +340,7 @@ public sealed partial class ImageProcessorService
                 byte r = ModeOf(counts, 512, values, 16, (int)((center >> 16) & 0xFF));
                 output[ly * tw + lx] = PixelOps.Pack(b, g, r, (byte)(center >> 24));
 
-                foreach (uint c in values) // sayaçları sıfırla (yalnızca kullanılanlar)
+                foreach (uint c in values)
                 {
                     counts[c & 0xFF] = 0;
                     counts[256 + ((c >> 8) & 0xFF)] = 0;
@@ -404,10 +369,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>
-    /// Mod (parlaklık): pencerede en sık tekrar eden gri seviye bulunur; renk bozulmasın diye o gri seviyeye
-    /// sahip ve merkeze en yakın pikselin rengi atanır.
-    /// </summary>
     private static uint[] ModeFilterLuminance(Window win)
     {
         int n = win.N;
@@ -449,7 +410,6 @@ public sealed partial class ImageProcessorService
                     }
                 }
 
-                // O parlaklıktaki, merkeze (uzamsal olarak) en yakın piksel.
                 uint chosen = values[centerIndex];
                 int bestDistance = int.MaxValue;
                 for (int q = 0; q < values.Length; q++)

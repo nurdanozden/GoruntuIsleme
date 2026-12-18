@@ -2,11 +2,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Temel ve renk işlemleri. Kanal başına çalışan işlemler 256 elemanlı arama tabloları (LUT) ile,
-/// kanal yer değiştirme işlemleri tek bir yeniden eşleme çekirdeğiyle yapılır.
-/// Uzamsal örnekleme için bkz. ImageProcessorService.Sampling.cs.
-/// </summary>
 public sealed partial class ImageProcessorService : IImageProcessorService
 {
     private static readonly byte[] IdentityLut = PixelOps.BuildLut(v => v);
@@ -30,8 +25,6 @@ public sealed partial class ImageProcessorService : IImageProcessorService
         ArgumentOutOfRangeException.ThrowIfLessThan(step, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(step, 255);
 
-        // En yakın kata yuvarlama (yarıda yukarı): round(v / step) * step, ardından 0–255'e sıkıştırma.
-        // Tamsayı formülü: (2v + step) / (2 step) * step   → ör. step = 10: 63 → 60, 65 → 70
         var lut = PixelOps.BuildLut(v => (2 * v + step) / (2 * step) * step);
         return PixelOps.ApplyLut(source, lut, lut, lut);
     }
@@ -63,7 +56,6 @@ public sealed partial class ImageProcessorService : IImageProcessorService
             throw new ArgumentOutOfRangeException(nameof(order), order, null);
         }
 
-        // Enum adı çıktı (R, G, B) kanallarının kaynağını harf harf tanımlar: "GRB" → R'←G, G'←R, B'←B
         string letters = order.ToString();
         return PixelOps.RemapChannels(
             source,
@@ -78,7 +70,6 @@ public sealed partial class ImageProcessorService : IImageProcessorService
         ArgumentOutOfRangeException.ThrowIfLessThan(bits, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(bits, 8);
 
-        // Üst 'bits' biti tut → k ∈ [0, 2^bits - 1], sonra seviyeyi 0–255 aralığına yay.
         int shift = 8 - bits;
         int maxLevel = (1 << bits) - 1;
         var lut = PixelOps.BuildLut(v => ((v >> shift) * 255 + maxLevel / 2) / maxLevel);

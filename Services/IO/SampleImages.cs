@@ -3,10 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace GoruntuIsleme.Services.IO;
 
-/// <summary>Programın yanındaki "Ornekler" klasöründeki görüntüler.</summary>
 public static partial class SampleImages
 {
-    /// <summary>Dosya adı sırasıyla; baştaki sıra numarası ("03 ") ada katılmaz. Klasör yoksa boş liste.</summary>
     public static IReadOnlyList<(string Name, string Path)> Find()
     {
         string folder = Path.Combine(AppContext.BaseDirectory, "Ornekler");

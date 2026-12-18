@@ -5,14 +5,8 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>
-/// Görüntü üzerinde sırayla N nokta seçimi (perspektif düzeltme köşeleri).
-/// Sol tık: sıradaki noktayı ekler · mevcut bir noktanın üzerinde sol tık + sürükle: o noktayı taşır ·
-/// sağ tık: son noktayı siler · Esc: seçim modunu kapatır.
-/// </summary>
 public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInteraction
 {
-    /// <summary>Var olan bir noktayı yakalamak için imlecin ona en fazla uzaklığı (ekran birimi, DIP).</summary>
     private const double HitRadiusDip = 9;
 
     private readonly PointSetParameter _definition;
@@ -42,7 +36,6 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
         private set => SetProperty(ref _hint, value);
     }
 
-    /// <summary>Noktalar tamamlanınca gösterilen bilgi (ör. homografi matrisi); yoksa null.</summary>
     public string? DetailText
     {
         get => _details;
@@ -107,7 +100,7 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
             _required = required;
             if (_points.Count > required)
             {
-                _points.RemoveRange(required, _points.Count - required); // ör. 8 → 4 nokta moduna geçildi
+                _points.RemoveRange(required, _points.Count - required);
             }
             _dragIndex = -1;
             OnStateChanged();
@@ -134,7 +127,7 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
                 if (_dragIndex >= 0)
                 {
                     _points[_dragIndex] = p;
-                    RaiseValueChanged(); // matris ve önizleme sürüklerken güncellenir
+                    RaiseValueChanged();
                 }
                 break;
 
@@ -152,7 +145,7 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
                 else if (_points.Count < _required)
                 {
                     _points.Add(p);
-                    _dragIndex = _points.Count - 1; // basılı tutarak hemen konumu düzeltebilsin
+                    _dragIndex = _points.Count - 1;
                     RaiseValueChanged();
                 }
                 break;
@@ -175,7 +168,6 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
                 break;
         }
 
-        // Yalnızca imleç gezindiyse (lastik çizgi) komutları yeniden sorgulamaya gerek yok.
         bool hoverOnly = info.Action is ImagePointerAction.Move or ImagePointerAction.Leave && _dragIndex < 0;
         OnStateChanged(!hoverOnly);
         return true;
@@ -216,7 +208,6 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
         int count = _points.Count;
         int group = Math.Max(1, _definition.GroupSize);
 
-        // Her grup (1–4 kaynak, a–d hedef) kendi renginde: tamamlanınca kapalı çokgen, değilse açık çizgi.
         for (int start = 0; start < _required; start += group)
         {
             var tone = start == 0 ? OverlayTone.Accent : OverlayTone.Secondary;
@@ -234,7 +225,6 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
                     shapes.Add(new OverlaySegment(pts[i - 1], pts[i], OverlayLineStyle.Dashed, tone));
                 }
 
-                // Sıradaki nokta bu gruba aitse imlece lastik çizgi (ve son köşede kapanış önizlemesi).
                 if (_isArmed && _dragIndex < 0 && _hover is { } hover && pts.Count > 0 && count < _required && count < start + group)
                 {
                     shapes.Add(new OverlaySegment(pts[^1], hover, OverlayLineStyle.Faint, tone));
@@ -246,7 +236,6 @@ public sealed class PointSetParameterViewModel : ParameterViewModel, ICanvasInte
             }
         }
 
-        // Karşılık gelen noktalar arasında soluk çizgi (1 → a, 2 → b …).
         for (int i = 0; i + group < count && i < group; i++)
         {
             shapes.Add(new OverlaySegment(_points[i], _points[i + group], OverlayLineStyle.Faint, OverlayTone.Secondary));

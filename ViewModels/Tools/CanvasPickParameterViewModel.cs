@@ -7,33 +7,22 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>
-/// Görüntü üzerinde fareyle yapılan geometrik seçim (taşıma vektörü, aynalama ekseni, kırpma dikdörtgeni,
-/// döndürme merkezi, eğme ve ölçekleme tutamaçları). "Fareyle seç" düğmesi açıkken işlenmiş paneldeki fare olaylarını yorumlar ve
-/// ekranda gösterilecek önizlemeyi (<see cref="CanvasOverlayScene"/>) üretir.
-/// </summary>
-/// <remarks>
-/// İki noktalı modlarda hem tıkla-tıkla (1. nokta → 2. nokta) hem de sürükle-bırak desteklenir:
-/// fare basılıp eşikten fazla hareket ettirilip bırakılırsa sürükleme, yerinde bırakılırsa ilk nokta
-/// sayılır ve ikinci tıklama beklenir.
-/// </remarks>
 public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasInteraction
 {
-    /// <summary>Tıklama ile sürüklemeyi ayıran ekran mesafesi (DIP).</summary>
     private const double DragThresholdDip = 4;
 
     private readonly CanvasPickParameter _definition;
     private CanvasPick? _pick;
-    private PointD? _first;     // devam eden seçimin ilk noktası
-    private PointD? _current;   // sürüklenen ikinci nokta
-    private PointD? _hover;     // imlecin konumu (lastik önizleme için)
+    private PointD? _first;
+    private PointD? _current;
+    private PointD? _hover;
     private bool _isArmed;
     private bool _isDragging;
     private bool _isRotating;
     private PointD _downPoint;
     private double _dragAngle;
     private double _lastScreenAngle;
-    private (int X, int Y) _handle;    // tutulan kenar / köşe: −1 sol-üst, +1 sağ-alt
+    private (int X, int Y) _handle;
     private (double X, double Y) _factors;
 
     public CanvasPickParameterViewModel(CanvasPickParameter definition) : base(definition)
@@ -48,22 +37,18 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
     public string ClearLabel => Mode == CanvasPickMode.Center ? "Ortaya Al" : "Temizle";
     public ICommand ClearCommand { get; }
 
-    /// <summary>Kenar / köşe tutamaçlarıyla sürükleme: seçim saklanmaz, fare bırakılınca doğrudan uygulanır.</summary>
     public bool UsesHandles => Mode is CanvasPickMode.ShearEdges or CanvasPickMode.ScaleHandles;
 
     public bool HasClear => !UsesHandles;
 
-    /// <summary>Tutamaçlar mevcut görüntüye aittir; önizleme görünürken konumları tutmazdı.</summary>
     public bool HidesPreviewWhileArmed => UsesHandles;
 
-    /// <summary>Tamamlanmış seçim (yoksa null).</summary>
     public CanvasPick? Pick => _pick;
 
     public override object? CurrentValue => _pick;
 
     public override bool IsReady => !_definition.IsRequired || _pick is not null;
 
-    /// <summary>Fareyle seçim modu açık mı (açıkken imleç artı olur, tıklamalar bu seçime gider).</summary>
     public bool IsArmed
     {
         get => _isArmed;
@@ -81,7 +66,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         }
     }
 
-    /// <summary>İlk nokta seçilmiş ama seçim henüz tamamlanmamış veya sürükleme sürüyor.</summary>
     public bool IsInProgress => _first is not null || _isDragging;
 
     public string StatusText => Mode switch
@@ -99,21 +83,14 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         _ => string.Empty,
     };
 
-    /// <summary>Önizleme çizimi değişti (fare hareketi dahil).</summary>
     public event EventHandler? OverlayChanged;
 
-    /// <summary>Seçimden türetilen değerlerin diğer parametrelere yazılması isteği (ör. dx, dy, açı).</summary>
     public event EventHandler<IReadOnlyDictionary<string, object>>? WriteBackRequested;
 
-    /// <summary>İki noktalı seçim kullanıcı tarafından tamamlandı.</summary>
     public event EventHandler? Completed;
 
-    /// <summary>Tutamaç sürüklemesi bitti: yatay ve dikey çarpan.</summary>
     public event EventHandler<(double X, double Y)>? FactorsDragged;
 
-    /// <summary>
-    /// İşlenmiş paneldeki fare olayını yorumlar. Seçim modu kapalıysa false döner (olay işlenmedi).
-    /// </summary>
     public bool HandlePointer(ImagePointerInfo info, int width, int height, OperationArguments args)
     {
         if (!_isArmed)
@@ -150,7 +127,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     _current = p;
                     if (Mode == CanvasPickMode.Vector && _first is { } start)
                     {
-                        RequestWriteBack(new CanvasPick(start, p)); // sürüklerken canlı önizleme
+                        RequestWriteBack(new CanvasPick(start, p));
                     }
                 }
                 break;
@@ -178,7 +155,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                 }
                 else if (_first is { } first && !_isDragging)
                 {
-                    Complete(first, p); // tıkla-tıkla: ikinci nokta
+                    Complete(first, p);
                 }
                 else
                 {
@@ -188,7 +165,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     _downPoint = p;
                     if (Mode == CanvasPickMode.Vector)
                     {
-                        RequestWriteBack(new CanvasPick(p, p)); // yeni vektör: önizleme mevcut görüntüye döner
+                        RequestWriteBack(new CanvasPick(p, p));
                     }
                 }
                 break;
@@ -221,11 +198,11 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                 }
                 else if (_first is { } start && Distance(p, _downPoint) > threshold)
                 {
-                    Complete(start, p); // sürükle-bırak
+                    Complete(start, p);
                 }
                 else
                 {
-                    _current = null;    // yerinde bırakıldı: ikinci tıklama beklenir
+                    _current = null;
                 }
                 break;
 
@@ -238,10 +215,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         return true;
     }
 
-    /// <summary>
-    /// Esc: süren seçimi iptal eder; süren seçim yoksa seçim modunu kapatır.
-    /// Hiçbir şey yapılmadıysa false döner.
-    /// </summary>
     public bool Cancel()
     {
         if (IsInProgress)
@@ -250,7 +223,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
             ResetGesture();
             if (wasVectorDrag)
             {
-                RequestWriteBack(_pick ?? new CanvasPick(default, default)); // önceki vektöre dön
+                RequestWriteBack(_pick ?? new CanvasPick(default, default));
             }
             OnStateChanged();
             return true;
@@ -265,10 +238,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         return false;
     }
 
-    /// <summary>
-    /// Görüntü boyutu değişti (kırpma, ölçekleme, tuvali genişleten döndürme… veya geri alma): seçim eski
-    /// görüntünün koordinatlarına ait olduğundan temizlenir; döndürme merkezi görüntü ortasına döner.
-    /// </summary>
     public void OnImageSizeChanged()
     {
         ResetGesture();
@@ -280,7 +249,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         OnStateChanged();
     }
 
-    /// <summary>Görüntü üzerine çizilecek önizleme (kart açıkken gösterilir).</summary>
     public CanvasOverlayScene BuildScene(int width, int height, OperationArguments args)
     {
         var shapes = new List<OverlayShape>();
@@ -354,8 +322,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
             case CanvasPickMode.Center:
                 var center = CenterOf(width, height);
                 double angle = _definition.DragAngleKey is { } key ? args.GetDouble(key) : 0;
-                // Dönen çerçeve ve açı etiketi yalnızca sürüklerken görünür; aksi halde sürgüde kalan eski açı
-                // (ör. 90°) görüntünün dışına taşan anlamsız bir kutu çizerdi.
                 if (_isRotating && Math.Abs(angle) > 1e-6)
                 {
                     shapes.Add(new OverlayPolygon(GeometryMath.RotatedFrame(width, height, center, angle)));
@@ -379,7 +345,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         _pick = null;
         if (Mode == CanvasPickMode.Vector)
         {
-            RequestWriteBack(new CanvasPick(default, default)); // dx = dy = 0
+            RequestWriteBack(new CanvasPick(default, default));
         }
         if (hadPick)
         {
@@ -424,7 +390,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         _lastScreenAngle = GeometryMath.ScreenAngle(raw, CenterOf(width, height));
     }
 
-    /// <summary>Merkez etrafında sürükleme: imlecin açısındaki değişim açı parametresine eklenir.</summary>
     private void DragRotate(PointD raw, int width, int height, double threshold)
     {
         if (_definition.DragAngleKey is not { } key)
@@ -447,17 +412,11 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         WriteBackRequested?.Invoke(this, new Dictionary<string, object> { [key] = _dragAngle });
     }
 
-    // =====================================================================
-    // Kenar / köşe tutamaçları (eğme ve ölçekleme)
-    // =====================================================================
-
-    /// <summary>Tutulan kenar (eğmede en yakını) veya köşe / kenar (ölçeklemede yakınındaysa); yoksa null.</summary>
     private (int X, int Y)? FindHandle(PointD p, int width, int height, double scale)
     {
         double left = p.X, right = width - p.X, top = p.Y, bottom = height - p.Y;
         if (Mode == CanvasPickMode.ShearEdges)
         {
-            // Kenara uzaklık, görüntünün o yöndeki boyutuna göre karşılaştırılır: ince uzun görüntüde de seçilebilir.
             var edges = new[] { (left / width, (-1, 0)), (right / width, (1, 0)), (top / height, (0, -1)), (bottom / height, (0, 1)) };
             return edges.MinBy(e => Math.Abs(e.Item1)).Item2;
         }
@@ -475,14 +434,12 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         double dx = p.X - from.X, dy = p.Y - from.Y;
         if (Mode == CanvasPickMode.ShearEdges)
         {
-            // Karşı kenar sabittir: alt kenar dx kadar kayarsa eğme oranı dx / yükseklik olur.
             return (Math.Clamp(_handle.Y * dx / height, -2, 2), Math.Clamp(_handle.X * dy / width, -2, 2));
         }
 
         double x, y;
         if (_handle is { X: not 0, Y: not 0 })
         {
-            // Köşe: imlecin köşegen üzerindeki izdüşümü, en-boy oranı korunur.
             x = y = 1 + (_handle.X * dx * width + _handle.Y * dy * height) / ((double)width * width + (double)height * height);
         }
         else
@@ -514,7 +471,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
 
         if (shear)
         {
-            // Sabit kalan kenarın koordinatı çıkarılır; böylece önizleme, tutulan kenarın imleci izlemesiyle aynıdır.
             double x0 = _handle.X < 0 ? width : 0, y0 = _handle.Y < 0 ? height : 0;
             PointD Map(double x, double y) => new(x + _factors.X * (y - y0), y + _factors.Y * (x - x0));
             shapes.Add(new OverlayPolygon([Map(0, 0), Map(width, 0), Map(width, height), Map(0, height)]));
@@ -552,7 +508,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         }
         else if (Mode == CanvasPickMode.Rectangle && _first is not null)
         {
-            OnPropertyChanged(nameof(StatusText)); // tıkla-tıkla modunda boyut imleçle güncellenir
+            OnPropertyChanged(nameof(StatusText));
         }
         OverlayChanged?.Invoke(this, EventArgs.Empty);
     }

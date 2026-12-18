@@ -5,16 +5,10 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels;
 
-/// <summary>Histogram grafiğinde dikey çizgiyle gösterilen sınır.</summary>
 public sealed record HistogramMarker(int Value, HistogramChannel Channel, string Label, bool IsLow);
 
-/// <summary>Histogram grafiğine yapılan tıklama: sol tık alt sınır, sağ tık üst sınır.</summary>
 public sealed record HistogramPick(int Value, bool IsLow);
 
-/// <summary>
-/// Histogram paneli: kaynak (işlenmiş/orijinal), görünür kanallar, sınır çizgileri.
-/// Histogramlar arka planda hesaplanır; hızlı ardışık değişikliklerde yalnızca en güncel görüntü işlenir.
-/// </summary>
 public sealed class HistogramViewModel : ViewModelBase
 {
     private readonly IImageProcessorService _processor;
@@ -41,10 +35,8 @@ public sealed class HistogramViewModel : ViewModelBase
         PickCommand = new RelayCommand<HistogramPick>(pick => Picked?.Invoke(this, pick));
     }
 
-    /// <summary>Grafiğe tıklanınca (sol: alt sınır, sağ: üst sınır).</summary>
     public event EventHandler<HistogramPick>? Picked;
 
-    /// <summary>Görünür kanallar değişince (sınır seçiminin hedef kanalları buna bağlı).</summary>
     public event EventHandler? ChannelsChanged;
 
     public ICommand PickCommand { get; }
@@ -100,7 +92,6 @@ public sealed class HistogramViewModel : ViewModelBase
         set => SetProperty(ref _hintText, value);
     }
 
-    /// <summary>İlk görünür kanalın istatistikleri (görünür kanal yoksa gri).</summary>
     public string StatsText
     {
         get
@@ -135,7 +126,6 @@ public sealed class HistogramViewModel : ViewModelBase
         _ => channel.ToString(),
     };
 
-    /// <summary>İşlenmiş panelde gösterilen görüntü (önizleme dahil) değiştiğinde çağrılır.</summary>
     public void SetProcessedImage(ImageData? image)
     {
         if (ReferenceEquals(image, _processedImage))

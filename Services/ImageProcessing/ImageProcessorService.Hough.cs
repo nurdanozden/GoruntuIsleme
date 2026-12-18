@@ -3,19 +3,10 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Hough dönüşümü ile doğru ve daire tespiti. Sıra: gri ton → Gauss → Canny kenarları → kenar piksellerinin parametre
-/// uzayında oylaması → en çok oy alan şekillerin çizimi.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
-    /// <summary>Yarım derecelik adımlar: tam derecede uzun doğruların oyları birkaç hücreye dağılıyordu.</summary>
     private const int HoughAngles = 360;
     private const double HoughSigma = 1.4;
-
-    // =====================================================================
-    // Doğrular: ρ = x·cos θ + y·sin θ
-    // =====================================================================
 
     public HoughLineResult DetectLines(ImageData source, HoughOptions options)
     {
@@ -29,13 +20,10 @@ public sealed partial class ImageProcessorService
         var votes = new int[HoughAngles * rhoCount];
         Vote(votes, points, rhoCount, 1);
 
-        // Duyarlılık 100'de kısa kenarın ~%6'sı, 1'de ~%60'ı kadar oy yeterlidir.
         double ratio = 0.6 - 0.54 * (Math.Clamp(options.Sensitivity, 1, 100) - 1) / 99;
         int minimum = Math.Max(20, (int)(Math.Min(w, h) * ratio));
         double band = Math.Max(6, Math.Min(w, h) / 40);
 
-        // En çok oy alan doğru seçilir, ona ait kenar pikselleri oylarıyla birlikte silinir ve arama yinelenir. Böylece
-        // kalın bir çizginin iki kenarı veya birkaç derecelik komşu hücreler ayrı doğru sayılmaz.
         var lines = new List<HoughLine>();
         var peaks = new List<(int Theta, int Rho)>();
         while (lines.Count < options.MaxCount)
@@ -45,7 +33,6 @@ public sealed partial class ImageProcessorService
 
             rho -= offset;
             peaks.Add((theta, rho));
-            // θ doğrunun normalinin açısıdır (y aşağı); doğrunun kendi açısı y yukarı kabul edilerek 90° − θ olur.
             lines.Add(new HoughLine(rho, (270 - theta * 180.0 / HoughAngles) % 180, count));
 
             double angle = theta * Math.PI / HoughAngles, cos = Math.Cos(angle), sin = Math.Sin(angle);
@@ -71,7 +58,6 @@ public sealed partial class ImageProcessorService
         var votes = new int[HoughAngles * rhoCount];
         Vote(votes, EdgePoints(HoughEdges(source, threshold), w), rhoCount, 1);
 
-        // Yatay θ (0–180°), dikey ρ. Her kenar pikseli bir sinüs eğrisi çizer; eğrilerin kesiştiği parlak nokta bir doğrudur.
         int max = Math.Max(1, votes.Max());
         var dst = new uint[HoughAngles * rhoCount];
         Parallel.For(0, rhoCount, y =>
@@ -90,7 +76,6 @@ public sealed partial class ImageProcessorService
     private static byte[] HoughEdges(ImageData source, int threshold) =>
         CannyMask(LumaPlane(source), source.Width, source.Height, HoughSigma, (int)(threshold * 0.4), threshold);
 
-    /// <summary>ρ eksi değer de alır; tabloda bu kadar kaydırılarak saklanır.</summary>
     private static int HoughOffset(int w, int h) => (int)Math.Ceiling(Math.Sqrt((double)w * w + (double)h * h));
 
     private static List<(int X, int Y)> EdgePoints(byte[] edges, int w)
@@ -103,7 +88,6 @@ public sealed partial class ImageProcessorService
         return points;
     }
 
-    /// <summary>Her nokta, kendisinden geçebilecek tüm doğrulara oy verir. Oylar [θ · rhoCount + ρ + offset] düzeninde.</summary>
     private static void Vote(int[] votes, List<(int X, int Y)> points, int rhoCount, int weight) =>
         Parallel.For(0, HoughAngles, t =>
         {
@@ -115,7 +99,6 @@ public sealed partial class ImageProcessorService
             }
         });
 
-    /// <summary>En az <paramref name="minimum"/> oy almış hücreler, çok oydan aza.</summary>
     private static IEnumerable<int> StrongestFirst(int[] votes, int minimum)
     {
         var cells = new List<int>();
@@ -126,9 +109,6 @@ public sealed partial class ImageProcessorService
         return cells.OrderByDescending(i => votes[i]);
     }
 
-    /// <summary>
-    /// En çok oy alan doğru. Kenar pikselleri doğrudan yarım piksel sapabildiğinden komşu iki ρ'nun oyları da sayılır.
-    /// </summary>
     private static (int Theta, int Rho, int Votes) StrongestLine(int[] votes, int rhoCount)
     {
         var rows = new (int Theta, int Rho, int Votes)[HoughAngles];
@@ -149,7 +129,7 @@ public sealed partial class ImageProcessorService
     private static void DrawHoughLine(uint[] dst, byte[] edges, int w, int h, int theta, int rho, int half, bool extend)
     {
         double angle = theta * Math.PI / HoughAngles, cos = Math.Cos(angle), sin = Math.Sin(angle);
-        bool steep = Math.Abs(cos) > Math.Abs(sin); // dikeye yakın doğruda y boyunca ilerlenir
+        bool steep = Math.Abs(cos) > Math.Abs(sin);
         int length = steep ? h : w;
         const int MaxGap = 12, MinRun = 18;
 
@@ -201,14 +181,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    // =====================================================================
-    // Daireler: (x − a)² + (y − b)² = r²
-    // =====================================================================
-
-    /// <summary>
-    /// Üç parametreli (a, b, r) uzay büyük olduğundan iki adımda oylanır: her kenar pikseli, gradyan doğrultusunda iki
-    /// yöne tüm yarıçaplar için merkez oyu verir; ardından aday merkezlerin yarıçapı, çevresindeki kenarlarla bulunur.
-    /// </summary>
     public HoughCircleResult DetectCircles(ImageData source, HoughOptions options)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -227,7 +199,7 @@ public sealed partial class ImageProcessorService
         for (int i = 0; i < edges.Length; i++)
         {
             double m = Math.Sqrt(gx[i] * gx[i] + gy[i] * gy[i]);
-            if (edges[i] != 0 && m > 0) points.Add(new EdgePoint(i % w, i / w, gx[i] / m, -gy[i] / m)); // gy yukarı yönlüdür
+            if (edges[i] != 0 && m > 0) points.Add(new EdgePoint(i % w, i / w, gx[i] / m, -gy[i] / m));
         }
 
         var centers = new int[w * h];
@@ -244,7 +216,6 @@ public sealed partial class ImageProcessorService
             }
         });
 
-        // Merkez oyları birkaç piksele dağılır; 5×5 toplamla toparlanır.
         var summed = new int[w * h];
         Parallel.For(0, h, y =>
         {
@@ -258,7 +229,6 @@ public sealed partial class ImageProcessorService
             }
         });
 
-        // Çemberin en az bu oranı kenarlarla örtüşmelidir.
         double coverage = 0.75 - 0.5 * (Math.Clamp(options.Sensitivity, 1, 100) - 1) / 99;
         var circles = new List<HoughCircle>();
         var tried = new List<(int X, int Y)>();
@@ -299,13 +269,8 @@ public sealed partial class ImageProcessorService
         return new HoughCircleResult(FromUints(w, h, dst), circles);
     }
 
-    /// <summary>Kenar pikseli ve birim gradyan yönü (y aşağı).</summary>
     private readonly record struct EdgePoint(int X, int Y, double Ux, double Uy);
 
-    /// <summary>
-    /// Merkeze bakan kenar piksellerinin uzaklıklarından, çevresi en çok kenarla kaplı yarıçap; ardından o çemberdeki
-    /// pikseller en küçük kareler dairesiyle inceltilir. Yeterince örtüşme yoksa null.
-    /// </summary>
     private static HoughCircle? FitCircle(List<EdgePoint> points, int cx, int cy, int rMin, int rMax, double coverage)
     {
         const int Sectors = 72;
@@ -315,7 +280,7 @@ public sealed partial class ImageProcessorService
         {
             double dx = p.X - cx, dy = p.Y - cy, distance = Math.Sqrt(dx * dx + dy * dy);
             if (distance < rMin - 1 || distance > rMax + 1) continue;
-            if (Math.Abs(dx * p.Ux + dy * p.Uy) < 0.9 * distance) continue; // gradyan merkezi göstermiyor
+            if (Math.Abs(dx * p.Ux + dy * p.Uy) < 0.9 * distance) continue;
             near.Add((dx, dy, distance));
             sectors[(int)Math.Round(distance), (int)((Math.Atan2(dy, dx) + Math.PI) / (2 * Math.PI) * Sectors) % Sectors] = true;
         }
@@ -328,7 +293,7 @@ public sealed partial class ImageProcessorService
             {
                 if (sectors[r - 1, s] || sectors[r, s] || sectors[r + 1, s]) covered++;
             }
-            if (covered >= best) // eşitlikte dış çember
+            if (covered >= best)
             {
                 best = covered;
                 radius = r;
@@ -336,7 +301,6 @@ public sealed partial class ImageProcessorService
         }
         if (best < coverage * Sectors) return null;
 
-        // En küçük kareler: x² + y² = p·x + q·y + c → merkez (p/2, q/2)
         double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sz = 0, sxz = 0, syz = 0;
         int n = 0;
         foreach (var (dx, dy, distance) in near)
@@ -359,7 +323,6 @@ public sealed partial class ImageProcessorService
         }
         catch (InvalidOperationException)
         {
-            // Noktalar daire belirlemeye yetmiyor: kaba merkez kullanılır.
         }
         return new HoughCircle(cx, cy, radius);
     }

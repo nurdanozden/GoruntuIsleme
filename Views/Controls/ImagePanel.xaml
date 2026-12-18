@@ -14,7 +14,6 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Başlık -->
             <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="16,0,12,0">
                 <DockPanel>
                     <Border DockPanel.Dock="Right">
@@ -56,7 +55,6 @@
                 </DockPanel>
             </Border>
 
-            <!-- Görüntü alanı -->
             <Grid Grid.Row="1" Margin="16" ClipToBounds="True">
                 <Border Background="{StaticResource CheckerBrush}"
                         BorderBrush="{StaticResource DividerBrush}"
@@ -72,7 +70,6 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <!-- Görüntü + poligon katmanı. Fare olayları piksel koordinatına çevrilip PointerCommand'a iletilir. -->
                     <Grid x:Name="ImageHost"
                           Background="Transparent"
                           MouseMove="OnImageMouseMove"
@@ -94,7 +91,6 @@
                             </Style>
                         </Grid.Style>
 
-                        <!-- DownOnly: büyük görseller sığdırılır, küçük görseller gerçek boyutunda kalır -->
                         <Image x:Name="ImageElement"
                                Source="{Binding ImageSource, ElementName=Root}"
                                Stretch="Uniform"
@@ -108,14 +104,12 @@
                                           ImagePixelWidth="{Binding ImageSource.PixelWidth, ElementName=Root, FallbackValue=0}"
                                           ImagePixelHeight="{Binding ImageSource.PixelHeight, ElementName=Root, FallbackValue=0}" />
 
-                        <!-- Geometrik araçların önizlemesi: noktalar, eksen, kırpma alanı, döndürme merkezi/çerçevesi -->
                         <local:CanvasOverlay Scene="{Binding CanvasOverlay, ElementName=Root}"
                                              ImagePixelWidth="{Binding ImageSource.PixelWidth, ElementName=Root, FallbackValue=0}"
                                              ImagePixelHeight="{Binding ImageSource.PixelHeight, ElementName=Root, FallbackValue=0}" />
                     </Grid>
                 </Border>
 
-                <!-- Boş durum -->
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="280">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">

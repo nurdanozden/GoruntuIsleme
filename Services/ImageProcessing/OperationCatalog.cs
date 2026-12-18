@@ -3,11 +3,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Sol menüde listelenecek araçların tek kaynağı. Yeni bir algoritma eklemek için:
-/// 1) <see cref="IImageProcessorService"/> / <see cref="ImageProcessorService"/>'e metodu ekleyin,
-/// 2) burada uygun kategoriye bir <see cref="ImageTool"/> ekleyin. Arayüz (kart, sürgü, butonlar) otomatik oluşur.
-/// </summary>
 public static partial class OperationCatalog
 {
     public static IReadOnlyList<ToolCategory> Create(IImageProcessorService p)
@@ -87,10 +82,6 @@ public static partial class OperationCatalog
         ];
     }
 
-    // =====================================================================
-    // Yardımcılar
-    // =====================================================================
-
     private static string Signed(int v) => v > 0 ? $"+{v}" : v.ToString();
 
     private static ChannelBounds Bounds(OperationArguments a, string lowKey, string highKey) =>
@@ -99,10 +90,6 @@ public static partial class OperationCatalog
     private static IntRangeParameter Bound(string key, string label, int defaultValue, Func<OperationArguments, bool> visibleWhen) =>
         new(key, label, 0, 255, defaultValue) { AllowTextInput = true, VisibleWhen = visibleWhen };
 
-    /// <summary>
-    /// R, G, B için alt/üst sınır parametreleri ve bunlara karşılık gelen histogram aralıkları üretir.
-    /// Anahtarlar: {prefix}{R|G|B}{lowKey|highKey}, ör. "csRX1", "thrGMax".
-    /// </summary>
     private static (IReadOnlyList<OperationParameter> Parameters, IReadOnlyList<HistogramRange> Ranges) PerChannelBounds(
         string prefix, string lowKey, string highKey, string lowName, string highName, int lowDefault, int highDefault,
         Func<OperationArguments, bool> visibleWhen)

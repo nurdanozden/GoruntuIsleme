@@ -4,7 +4,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels;
 
-/// <summary>Durum çubuğunda imlecin altındaki pikselin koordinatı ve RGB değeri.</summary>
 public sealed class PixelInspectorViewModel : ViewModelBase
 {
     private const string EmptyValue = "—";
@@ -25,7 +24,6 @@ public sealed class PixelInspectorViewModel : ViewModelBase
         private set => SetProperty(ref _colorText, value);
     }
 
-    /// <summary>Pikselin rengini gösteren küçük kare.</summary>
     public Brush Swatch
     {
         get => _swatch;

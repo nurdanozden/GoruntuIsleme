@@ -4,12 +4,10 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>İkinci görüntüyle çalışan kartlar (aritmetik, hareket, yansıma), belge temizleme ve filigran.</summary>
 public static partial class OperationCatalog
 {
     private const string SecondImageKey = "arSecond";
 
-    /// <summary>İki görüntüyle çalışan tüm kartların ortak ikinci görüntüsü: bir kez yüklenir.</summary>
     private static readonly ImageFileParameter SecondImage = new(SecondImageKey, "İkinci görüntü")
     {
         IsShared = true,
@@ -21,13 +19,9 @@ public static partial class OperationCatalog
 
     private static string SecondName(OperationArguments a) => a.Get<LoadedImage>(SecondImageKey).FileName;
 
-    /// <summary>
-    /// İkinci görseli ana görselin boyutuna getiren, son sonucu saklayan fonksiyon: sürgü oynatılırken ölçekleme
-    /// yinelenmez.
-    /// </summary>
     private static Func<ImageData, OperationArguments, ImageData> SecondImageFitter(IImageProcessorService p)
     {
-        Tuple<ImageData, ImageData>? last = null; // (yüklenen, ölçeklenmiş)
+        Tuple<ImageData, ImageData>? last = null;
         return (first, a) =>
         {
             var loaded = a.Get<LoadedImage>(SecondImageKey).Image;
@@ -50,10 +44,6 @@ public static partial class OperationCatalog
     }
 
     private static string Lines(params string?[] lines) => string.Join("\n", lines.Where(l => l is not null));
-
-    // =====================================================================
-    // İki görüntüyle aritmetik
-    // =====================================================================
 
     private enum TwoImageOperation
     {
@@ -153,10 +143,6 @@ public static partial class OperationCatalog
         };
     }
 
-    // =====================================================================
-    // Cam yansıması giderme
-    // =====================================================================
-
     private static ImageTool ReflectionRemovalTool(IImageProcessorService p)
     {
         const string Area = "rfArea", Threshold = "rfThreshold", Feather = "rfFeather";
@@ -197,10 +183,6 @@ public static partial class OperationCatalog
             LivePreview = true,
         };
     }
-
-    // =====================================================================
-    // Hareket algılama (fotokapan)
-    // =====================================================================
 
     private static ImageTool MotionTool(IImageProcessorService p)
     {
@@ -244,8 +226,6 @@ public static partial class OperationCatalog
             return new AnalysisResult(cells, Lines([.. lines]));
         }
 
-        // Uygulandıktan sonra mevcut görüntü işaretlenmiş veya kırpılmış olur; kart yeniden çalıştırılırsa onun üretildiği
-        // görüntü kullanılır. Böylece kırmızı çizgiler hareket sanılmaz ve yakınlaştırma işaretsiz görüntüden yapılır.
         var sources = new ConditionalWeakTable<ImageData, ImageData>();
         var fit = SecondImageFitter(p);
 
@@ -324,16 +304,12 @@ public static partial class OperationCatalog
         };
     }
 
-    // =====================================================================
-    // Gölgeli belge temizleme
-    // =====================================================================
-
     private static ImageTool ShadowTool(IImageProcessorService p)
     {
         const string Window = "sdWindow", Strengthen = "sdStrengthen", Output = "sdOutput", Auto = "sdAuto", Threshold = "sdThreshold";
 
         static bool IsBlackWhite(OperationArguments a) => a.Get<ShadowOutput>(Output) == ShadowOutput.BlackWhite;
-        static int WindowSize(int value) => value | 1; // çift değer bir üst tek sayıya tamamlanır
+        static int WindowSize(int value) => value | 1;
 
         static ShadowRemovalOptions Options(OperationArguments a) => new(
             WindowSize(a.GetInt(Window)),
@@ -378,15 +354,11 @@ public static partial class OperationCatalog
         };
     }
 
-    // =====================================================================
-    // Filigran
-    // =====================================================================
-
     private static ImageTool WatermarkTool(IImageProcessorService p)
     {
         const string Text = "wmText", Size = "wmSize", Angle = "wmAngle", Opacity = "wmOpacity", Color = "wmColor",
             CustomColor = "wmCustom", Layout = "wmLayout", Gap = "wmGap";
-        const int Custom = -1; // diğer renk seçenekleri 0xRRGGBB
+        const int Custom = -1;
 
         static bool IsCustom(OperationArguments a) => a.GetInt(Color) == Custom;
         static bool IsTiled(OperationArguments a) => a.Get<WatermarkLayout>(Layout) == WatermarkLayout.Tiled;
@@ -416,7 +388,7 @@ public static partial class OperationCatalog
                     new ChoiceOption("Kırmızı", 0xE01E1E),
                     new ChoiceOption("Mavi", 0x1E50DC),
                     new ChoiceOption("Özel", Custom),
-                ], DefaultIndex: 2) { Columns = 3 }, // gri hem açık hem koyu zeminde görünür
+                ], DefaultIndex: 2) { Columns = 3 },
                 new ColorParameter(CustomColor, "Özel renk", new Rgb(255, 200, 0)) { VisibleWhen = IsCustom },
                 new ChoiceParameter(Layout, "Yerleşim",
                 [

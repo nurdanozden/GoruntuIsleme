@@ -7,14 +7,11 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>Renk paletini açan parametreler; pencereyi araç kartı (ana ViewModel üzerinden) sağlar.</summary>
 public interface IPaletteUser
 {
-    /// <summary>Verilen renkle paleti açar; vazgeçilirse null.</summary>
     Func<Rgb, Rgb?>? Palette { get; set; }
 }
 
-/// <summary>Renk paletinden seçilen tek renk.</summary>
 public sealed class ColorParameterViewModel : ParameterViewModel, IPaletteUser
 {
     private Rgb _value;
@@ -59,10 +56,6 @@ public sealed class ColorParameterViewModel : ParameterViewModel, IPaletteUser
     }
 }
 
-/// <summary>
-/// Görüntü üzerine konan renkli noktalar. Sol tık: seçili renkle nokta ekler · noktayı sürükle: taşır ·
-/// sağ tık: imlecin altındaki noktayı (yoksa sonuncuyu) siler.
-/// </summary>
 public sealed class ColorHintsParameterViewModel : ParameterViewModel, ICanvasInteraction, IPaletteUser
 {
     private const double HitRadiusDip = 11;
@@ -93,7 +86,6 @@ public sealed class ColorHintsParameterViewModel : ParameterViewModel, ICanvasIn
     public ICommand ClearCommand { get; }
     public Func<Rgb, Rgb?>? Palette { get; set; }
 
-    /// <summary>Yeni noktaların rengi. Renk seçmek nokta koyma modunu da açar.</summary>
     public Rgb Current
     {
         get => _current;

@@ -9,10 +9,6 @@ using GoruntuIsleme.ViewModels.Tools;
 
 namespace GoruntuIsleme.ViewModels;
 
-/// <summary>
-/// Renk paleti: ton × doygunluk alanı ve seçilen rengin beyazdan siyaha açıklık şeridi (HSL). R, G, B değerleri elle de
-/// yazılabilir; beğenilen renkler dosyaya kaydedilir ve sonraki açılışta geri gelir.
-/// </summary>
 public sealed class PaletteViewModel : ViewModelBase
 {
     private const int MaxSaved = 40;
@@ -20,9 +16,9 @@ public sealed class PaletteViewModel : ViewModelBase
     private static readonly string SavePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoruntuIsleme", "palet.txt");
 
-    private double _hue;        // 0–360
-    private double _saturation; // 0–1
-    private double _lightness;  // 0–1
+    private double _hue;
+    private double _saturation;
+    private double _lightness;
     private Rgb _color;
 
     public PaletteViewModel(Rgb initial, bool isPicker)
@@ -36,7 +32,6 @@ public sealed class PaletteViewModel : ViewModelBase
         }
     }
 
-    /// <summary>true: bir araç için renk seçiliyor ("Bu Rengi Kullan" butonu görünür).</summary>
     public bool IsPicker { get; }
 
     public ICommand SaveCommand { get; }
@@ -46,7 +41,6 @@ public sealed class PaletteViewModel : ViewModelBase
     public Rgb Color => _color;
     public Brush Brush => ColorParameterViewModel.ToBrush(_color);
 
-    /// <summary>Açıklık şeridinin ortasındaki saf renk.</summary>
     public Color PureColor => ToMedia(FromHsl(_hue, _saturation, 0.5));
 
     public double Hue => _hue;
@@ -59,7 +53,6 @@ public sealed class PaletteViewModel : ViewModelBase
     public int G { get => _color.G; set => SetColor(_color with { G = Clamp(value) }); }
     public int B { get => _color.B; set => SetColor(_color with { B = Clamp(value) }); }
 
-    /// <summary>Renk alanından seçim. Açıklık uçlardaysa (siyah / beyaz) seçilen renk görünsün diye ortaya alınır.</summary>
     public void PickHueSaturation(double hue, double saturation)
     {
         _hue = Math.Clamp(hue, 0, 360);
@@ -77,7 +70,6 @@ public sealed class PaletteViewModel : ViewModelBase
         UpdateFromHsl();
     }
 
-    /// <summary>h: 0–360, s ve l: 0–1.</summary>
     public static Rgb FromHsl(double h, double s, double l)
     {
         double a = s * Math.Min(l, 1 - l);
@@ -107,7 +99,7 @@ public sealed class PaletteViewModel : ViewModelBase
         }
         else
         {
-            _saturation = 0; // gri: ton korunur
+            _saturation = 0;
         }
         RaiseAll();
     }
@@ -165,7 +157,6 @@ public sealed class PaletteViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Kayıtlı renkler okunamazsa palet boş başlar.
         }
         return colors.Distinct().ToList();
     }
@@ -179,7 +170,6 @@ public sealed class PaletteViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Yazılamazsa renkler yalnızca pencere açıkken kalır.
         }
     }
 }

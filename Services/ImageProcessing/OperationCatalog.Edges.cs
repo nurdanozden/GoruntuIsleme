@@ -3,12 +3,10 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Kenar" kategorisinin kartları: kenar bulma, kenar yönü, çizgi ve daire tespiti.</summary>
 public static partial class OperationCatalog
 {
     private const string CpSet = "cpSet";
 
-    /// <summary>Pusula çekirdek seti; pusula ve çizgi açısı kartlarında ortaktır.</summary>
     private static ChoiceParameter CompassSetChoice() => new(CpSet, "Pusula türü",
     [
         new ChoiceOption("Kirsch", CompassSet.Kirsch),
@@ -67,11 +65,8 @@ public static partial class OperationCatalog
                     new ChoiceOption("Aşındırma farkı", EdgeMethod.ErosionDifference, "Görüntü ile aşındırılmış hâlinin farkı"),
                 ]) { Columns = 3 },
                 EdgeThreshold(Thr, 50) with { VisibleWhen = IsGradient },
-                // Fark yöntemlerinde değerler küçüktür; eşik de düşük başlar.
                 new IntRangeParameter(DiffThr, "Eşik (küçüldükçe daha çok kenar)", 0, 255, 12, [5, 10, 15, 25, 40])
                     { AllowTextInput = true, VisibleWhen = IsDifference },
-                // Gauss yumuşatma kenar eğimini düşürdüğünden (σ 1.4'te basamak yüksekliğinin ~%55'i) Canny eşikleri
-                // Sobel eşiğinden düşük başlar.
                 EdgeThreshold(High, 50, "Güçlü kenar eşiği") with { VisibleWhen = IsCanny },
                 EdgeThreshold(Low, 20, "Zayıf kenar eşiği") with { VisibleWhen = IsCanny },
                 new DoubleRangeParameter(Sigma, "Ön yumuşatma", 0.5, 5.0, 1.4, 0.1, [1.0, 1.4, 2.0, 3.0])
@@ -140,7 +135,6 @@ public static partial class OperationCatalog
                     new ChoiceOption("Sobel (hassas)", AngleSource.Sobel, "Her açı ayrı hesaplanır"),
                     new ChoiceOption("Pusula (8 yön)", AngleSource.Compass, "Yalnızca 45°'lik 8 yönden biri seçilir"),
                 ]),
-                // Bu kartta set yalnızca pusula seçiliyken görünür ve diğer kartlardan bağımsız seçilir (ayrı anahtar).
                 CompassSetChoice() with { Key = Set, IsShared = false, VisibleWhen = IsCompass },
                 EdgeThreshold(Thr, 40),
                 new BoolParameter(Legend, "Renk cetvelini görüntünün altına ekle", true),
@@ -240,7 +234,6 @@ public static partial class OperationCatalog
 
         static string Deg(double v) => double.IsNaN(v) ? "—" : $"{v:0.0}°";
 
-        // Eksenel fark: 179° ile 1° arasındaki fark 2°'dir.
         static double AxialDiff(double a, double b)
         {
             double d = Math.Abs(a - b) % 180;
@@ -285,7 +278,7 @@ public static partial class OperationCatalog
         static BrushOptions TestBrush(OperationArguments a)
         {
             int width = a.GetInt(Width);
-            int edge = (int)Math.Round(100 * Math.Min(1, 2.0 / width)); // ≈ 1 px yumuşak kenar (kenar yumuşatma)
+            int edge = (int)Math.Round(100 * Math.Min(1, 2.0 / width));
             return new BrushOptions(width, BrushShape.Circle, edge, new SolidColorFilter(255, 255, 255));
         }
 

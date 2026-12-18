@@ -5,11 +5,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.ViewModels.Tools;
 
-/// <summary>
-/// Blur fırçası: etkinken imlecin üzerinde fırça şekli (daire/kare, iç halka = tam bulanık bölge) gösterilir;
-/// sol tuş basılı sürüklendikçe darbe ilerler, bırakılınca darbe tek işlem olarak geçmişe yazılır.
-/// Boyamanın kendisi ana ViewModel'de yapılır (bu sınıf yalnızca darbe olaylarını üretir).
-/// </summary>
 public sealed class BrushParameterViewModel(BrushParameter definition) : ParameterViewModel(definition), ICanvasInteraction
 {
     private bool _isArmed;
@@ -21,10 +16,8 @@ public sealed class BrushParameterViewModel(BrushParameter definition) : Paramet
     public string ArmLabel => definition.ArmLabel;
     public string Hint => definition.Hint;
 
-    /// <summary>Süren darbe düz çizgi modunda mı (fare basıldığı anda belirlenir).</summary>
     public bool IsStraightStroke { get; private set; }
 
-    /// <summary>Son çizilen düz çizgi (serbest darbeden veya görüntü boyutu değişince null).</summary>
     public override object? CurrentValue => _lastLine;
 
     public bool IsArmed
@@ -46,13 +39,10 @@ public sealed class BrushParameterViewModel(BrushParameter definition) : Paramet
 
     public string StatusText => _isPainting ? "Boyanıyor…" : _isArmed ? "Etkin" : "Kapalı";
 
-    /// <summary>Darbe başladı (görüntü piksel koordinatı).</summary>
     public event EventHandler<PointD>? StrokeStarted;
 
-    /// <summary>Darbe sürerken fare hareket etti.</summary>
     public event EventHandler<PointD>? StrokeMoved;
 
-    /// <summary>Fare bırakıldı: darbe tamamlandı.</summary>
     public event EventHandler? StrokeEnded;
 
     public event EventHandler? OverlayChanged;
@@ -105,7 +95,7 @@ public sealed class BrushParameterViewModel(BrushParameter definition) : Paramet
     {
         if (_isPainting)
         {
-            EndStroke(); // başlamış darbe yarıda kesilmez, o ana kadarki hâliyle kaydedilir
+            EndStroke();
             OnStateChanged();
             return true;
         }

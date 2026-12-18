@@ -8,11 +8,6 @@ using GoruntuIsleme.ViewModels.Infrastructure;
 
 namespace GoruntuIsleme.Views.Controls;
 
-/// <summary>
-/// Başlık, bilgi rozeti ve boş durum gösterimi olan yeniden kullanılabilir görüntü kartı.
-/// Fare olaylarını görüntünün piksel koordinatlarına çevirip <see cref="PointerCommand"/> ile bildirir
-/// (piksel müfettişi ve poligon çizimi) ve isteğe bağlı olarak poligon seçimini görüntü üzerine çizer.
-/// </summary>
 public partial class ImagePanel : UserControl
 {
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
@@ -95,7 +90,6 @@ public partial class ImagePanel : UserControl
         set => SetValue(PlaceholderTextProperty, value);
     }
 
-    /// <summary>Parametresi <see cref="ImagePointerInfo"/> (görüntü piksel koordinatlarında).</summary>
     public ICommand? PointerCommand
     {
         get => (ICommand?)GetValue(PointerCommandProperty);
@@ -126,17 +120,12 @@ public partial class ImagePanel : UserControl
         set => SetValue(RoiHoverPointProperty, value);
     }
 
-    /// <summary>Geometrik araçların görüntü üzerine çizilecek etkileşim önizlemesi.</summary>
     public CanvasOverlayScene? CanvasOverlay
     {
         get => (CanvasOverlayScene?)GetValue(CanvasOverlayProperty);
         set => SetValue(CanvasOverlayProperty, value);
     }
 
-    /// <summary>
-    /// Fareyle seçim modu açık: imleç artı olur ve sol tuş basılıyken fare yakalanır, böylece sürükleme
-    /// görüntünün dışına çıksa da Move/LeftUp olayları gelmeye devam eder.
-    /// </summary>
     public bool IsCanvasPicking
     {
         get => (bool)GetValue(IsCanvasPickingProperty);
@@ -165,7 +154,6 @@ public partial class ImagePanel : UserControl
 
     private void OnImageMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        // Yakalama, olay ViewModel'e iletilmeden bırakılır (ör. kırpma onay penceresi açılabilir).
         if (ImageHost.IsMouseCaptured)
         {
             ImageHost.ReleaseMouseCapture();
@@ -177,7 +165,6 @@ public partial class ImagePanel : UserControl
     private void OnImageMouseRightButtonDown(object sender, MouseButtonEventArgs e) =>
         Raise(ImagePointerAction.RightDown, e);
 
-    /// <summary>Ekran konumunu görüntü piksel koordinatına çevirir (görüntü ölçeklenmiş olsa da doğru).</summary>
     private void Raise(ImagePointerAction action, MouseEventArgs e)
     {
         if (ImageSource is not BitmapSource bitmap || ImageElement.ActualWidth <= 0 || ImageElement.ActualHeight <= 0)

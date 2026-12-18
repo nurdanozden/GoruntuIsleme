@@ -5,9 +5,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.IO;
 
-/// <summary>
-/// Windows'un yerleşik WIC kodlayıcıları (WPF) ile görüntü okuma/yazma. Harici kütüphane gerekmez.
-/// </summary>
 public sealed class ImageFileService : IImageFileService
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -28,7 +25,6 @@ public sealed class ImageFileService : IImageFileService
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        // OnLoad: dosya hemen belleğe okunur ve kilitlenmez (aynı dosyanın üzerine kaydedilebilir).
         var decoder = BitmapDecoder.Create(
             stream,
             BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile,
@@ -55,7 +51,6 @@ public sealed class ImageFileService : IImageFileService
         }
         encoder.Frames.Add(BitmapFrame.Create(source));
 
-        // Önce geçici dosyaya yaz, sonra taşı: yarıda kalan bir yazma hedef dosyayı bozmaz.
         string tempPath = path + ".tmp";
         try
         {

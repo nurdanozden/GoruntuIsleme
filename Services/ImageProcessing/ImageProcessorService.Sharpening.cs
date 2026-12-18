@@ -3,10 +3,6 @@ using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>
-/// Netleştirme (unsharp masking, Laplacian matrisleri), sınır taşması yönetimi (clamp / min-max) ve poligonun
-/// içine / dışına ayrı filtre uygulayan çift yönlü bölgesel işlem.
-/// </summary>
 public sealed partial class ImageProcessorService
 {
     public ImageData Sharpen(ImageData source, SharpeningOptions options)
@@ -25,10 +21,9 @@ public sealed partial class ImageProcessorService
 
         int w = source.Width;
         int h = source.Height;
-        byte[] mask = GetMask(region, w, h);   // Ray Casting ile 1 = çokgen içi
+        byte[] mask = GetMask(region, w, h);
         var result = source.Clone();
 
-        // İki taraf da ORİJİNAL görüntüden hesaplanır (biri diğerinin sonucunu girdi olarak almaz).
         if (inside is not null)
         {
             var box = new PixelRect((int)Math.Floor(region.MinX), (int)Math.Floor(region.MinY),
@@ -69,10 +64,6 @@ public sealed partial class ImageProcessorService
         }
     }
 
-    /// <summary>
-    /// Dikdörtgendeki pikselleri netleştirir. Sonuç önce sınırsız (float) hesaplanır — netleştirme 0'ın altına
-    /// ve 255'in üstüne taşabilir — sonra seçilen kurala göre (clamp / min-max) 0–255'e getirilir.
-    /// </summary>
     internal static uint[] SharpenRect(ImageData source, SharpeningOptions o, PixelRect r)
     {
         ArgumentNullException.ThrowIfNull(o);
@@ -89,12 +80,11 @@ public sealed partial class ImageProcessorService
         int rad = n / 2;
         var win = new Window(source, r, n);
         int tw = r.Width;
-        var raw = new float[tw * r.Height * 3];      // B, G, R (sınırsız)
+        var raw = new float[tw * r.Height * 3];
         var alpha = new byte[tw * r.Height];
 
         if (o.IsUnsharp)
         {
-            // Unsharp masking: g = f + k · (f − bulanık). (f − bulanık) "maske", yani kenar/ayrıntı bilgisidir.
             var blurFilter = o.Method switch
             {
                 SharpenMethod.UnsharpMean => SmoothingFilter.Mean,
@@ -125,7 +115,6 @@ public sealed partial class ImageProcessorService
         }
         else
         {
-            // Konvolüsyon netleştirme matrisi: g = Σ K(i, j) · f. Sıfır olmayan ağırlıklar ayrı listelenir.
             var m = SharpeningKernels.SharpenMatrix(o.Method, n, o.Amount);
             var taps = new List<(int I, int J, float W)>();
             for (int j = 0; j < n; j++)
@@ -159,12 +148,6 @@ public sealed partial class ImageProcessorService
         return FinishRange(raw, alpha, o.Range);
     }
 
-    /// <summary>
-    /// Sınırsız değerleri 0–255'e getirir.
-    /// Clamp: v &lt; 0 → 0, v &gt; 255 → 255.
-    /// Min-Max: tüm bölgedeki (R, G, B) en küçük ve en büyük değer bulunur, v' = (v − min) / (max − min) · 255.
-    /// Böylece taşan değerler kırpılmadan sığdırılır, dar aralıkta kalan değerler ise tam aralığa yayılır.
-    /// </summary>
     private static uint[] FinishRange(float[] raw, byte[] alpha, RangeMode mode)
     {
         float min = 0, scale = 1;

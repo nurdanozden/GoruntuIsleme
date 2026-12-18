@@ -3,9 +3,6 @@ using GoruntuIsleme.ViewModels;
 
 namespace GoruntuIsleme.Views;
 
-/// <summary>
-/// Code-behind yalnızca görünüme ait işleri (sürükle-bırak, panel gizleme) yapar; iş mantığı içermez.
-/// </summary>
 public partial class MainWindow : Window
 {
     private GridLength _histogramHeight = new(216);
@@ -28,7 +25,6 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Histogram gizlenince satırı da kapanır; yeniden açılınca kullanıcının ayarladığı yükseklik geri gelir.</summary>
     private void ShowHistogram(bool visible)
     {
         if (!visible)
@@ -40,7 +36,6 @@ public partial class MainWindow : Window
         HistogramPanel.Visibility = HistogramSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Örnek seçilince menü kapanır (komut butonun kendisindedir).</summary>
     private void OnSampleChosen(object sender, RoutedEventArgs e) => SamplesPopup.IsOpen = false;
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;

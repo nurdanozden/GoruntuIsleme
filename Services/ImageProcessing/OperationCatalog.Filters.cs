@@ -3,7 +3,6 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Filtre" kategorisinin kartları: bulanıklaştırma, netleştirme, fırçalar ve bölgesel işlem.</summary>
 public static partial class OperationCatalog
 {
     private const string SmFilter = "smFilter", SmKernel = "smKernel", SmSigma = "smSigma", SmModeBasis = "smModeBasis";
@@ -12,14 +11,6 @@ public static partial class OperationCatalog
     private static IReadOnlyList<ChoiceOption> KernelOptions() =>
         [new("3×3", 3), new("5×5", 5), new("7×7", 7), new("9×9", 9)];
 
-    // =====================================================================
-    // Bulanıklaştırma
-    // =====================================================================
-
-    /// <summary>
-    /// "Bulanıklaştırma" ve "Bölgesel İşlem" kartlarında ortak kullanılan filtre ayarları
-    /// (<see cref="OperationParameter.IsShared"/>): birinde değiştirilen değer diğerinde de geçerlidir.
-    /// </summary>
     private static readonly OperationParameter[] SharedSmoothingParameters =
     [
         new ChoiceParameter(SmFilter, "Filtre",
@@ -69,11 +60,6 @@ public static partial class OperationCatalog
         LivePreview = true,
     };
 
-    // =====================================================================
-    // Netleştirme
-    // =====================================================================
-
-    /// <summary>"Netleştirme" ve "Bölgesel İşlem" kartlarında ortak netleştirme ayarları.</summary>
     private static readonly OperationParameter[] SharedSharpeningParameters =
     [
         SharpenMethodChoice(ShMethod) with { IsShared = true },
@@ -109,10 +95,6 @@ public static partial class OperationCatalog
     {
         LivePreview = true,
     };
-
-    // =====================================================================
-    // Fırçalar
-    // =====================================================================
 
     private static IReadOnlyList<OperationParameter> BrushShapeParameters(string size, string shape, string edge) =>
     [
@@ -162,7 +144,6 @@ public static partial class OperationCatalog
     {
         const string Size = "sbSize", Shape = "sbShape", Edge = "sbEdge", Amount = "sbAmount", Kernel = "sbKernel", Method = "sbMethod";
 
-        // Fırçada taşma her zaman kırpılır: min-max her damgada farklı aralık bulacağından darbeler tutarsız olurdu.
         static BrushOptions Options(OperationArguments a) => new(
             a.GetInt(Size), a.Get<BrushShape>(Shape), a.GetInt(Edge),
             new SharpenFilter(new SharpeningOptions(a.Get<SharpenMethod>(Method), a.GetInt(Kernel), a.GetDouble(Amount))));
@@ -184,10 +165,6 @@ public static partial class OperationCatalog
             ],
             []);
     }
-
-    // =====================================================================
-    // Bölgesel işlem (poligon)
-    // =====================================================================
 
     private const string RoiKey = "roi", RoiInOp = "roiInOp", RoiOutOp = "roiOutOp";
 
@@ -243,7 +220,6 @@ public static partial class OperationCatalog
                 Shift("roiR", "Kırmızı ekle / çıkar"),
                 Shift("roiG", "Yeşil ekle / çıkar"),
                 Shift("roiB", "Mavi ekle / çıkar"),
-                // Ortak filtre ayarları burada tekrar gösterilmez; kendi kartlarından değiştirilir, sekmelerde özetlenir.
                 .. SharedSmoothingParameters.Select(s => s with { IsDisplayed = false }),
                 .. SharedSharpeningParameters.Select(s => s with { IsDisplayed = false }),
                 new InfoParameter("roiBlurInfo", "Kullanılacak filtre")

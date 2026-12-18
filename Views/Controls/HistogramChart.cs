@@ -7,11 +7,6 @@ using GoruntuIsleme.ViewModels;
 
 namespace GoruntuIsleme.Views.Controls;
 
-/// <summary>
-/// Gri, R, G, B histogramlarını üst üste çizen hafif grafik. Fareyle üzerine gelince değeri ve sayımları
-/// gösterir; sol tık alt sınır, sağ tık üst sınır olarak <see cref="PickCommand"/>'ı çalıştırır.
-/// Seçili sınırlar (<see cref="Markers"/>) dikey kesikli çizgilerle gösterilir.
-/// </summary>
 public sealed class HistogramChart : FrameworkElement
 {
     private const double PadLeft = 10;
@@ -77,7 +72,6 @@ public sealed class HistogramChart : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        // Şeffaf zemin: boş alanlarda da fare olayları alınsın.
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
 
         var plot = PlotArea;
@@ -88,7 +82,6 @@ public sealed class HistogramChart : FrameworkElement
 
         double pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-        // Izgara ve eksen etiketleri
         foreach (int v in new[] { 0, 64, 128, 192, 255 })
         {
             double x = XOf(v, plot);
@@ -174,7 +167,6 @@ public sealed class HistogramChart : FrameworkElement
             double x = XOf(marker.Value, plot);
             dc.DrawLine(pen, new Point(x, plot.Top - 6), new Point(x, plot.Bottom));
 
-            // Etiket: alt sınır çizginin sağında, üst sınır solunda (yan yana sınırlar çakışmasın).
             var label = Text($"{marker.Label} {marker.Value}", 10.5, Brushes.White, pixelsPerDip);
             double w = label.Width + 8;
             double h = label.Height + 2;
