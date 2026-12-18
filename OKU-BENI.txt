@@ -17,8 +17,9 @@ KULLANIM
   2. Soldaki menüden bir grup seçin (Renk, Işık, Geometri, Filtre, Kenar, Nesne, Birleştir, Bit)
      ya da üstteki kutuya işlem adını yazarak arayın.
   3. Karta tıklayıp ayarları yapın. Sonuç "İşlenmiş" panelinde önizlenir; karttaki renkli butona basınca kalıcı olur.
-  4. Geri Al / Yinele / Başa Dön ile dönülebilir. "Kaydet" işlenmiş görüntüyü dosyaya yazar.
-  Kısayollar: Ctrl+O aç, Ctrl+S kaydet, Ctrl+Z geri al, Ctrl+Y yinele, Ctrl+R başa dön, Esc fare modunu bırak.
+  4. Başka bir görüntü seçmek için "Ana Ekran" düğmesiyle açılış ekranına dönün.
+     Geri Al / Yinele / Başa Dön ile işlemler arasında gezinebilirsiniz. "Kaydet" işlenmiş görüntüyü dosyaya yazar.
+  Kısayollar: Ctrl+O aç, Ctrl+S kaydet, Ctrl+Z geri al, Ctrl+Y yinele, Ctrl+R başa dön, Ctrl+H ana ekran, Esc fare modunu bırak.
 
 İŞLEM LİSTESİ
   Renk       Gri/negatif, renk kanalları, kanal sırası, renk azaltma, örnekleme/mozaik,

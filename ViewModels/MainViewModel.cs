@@ -78,6 +78,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
         LoadImageCommand = new AsyncRelayCommand(LoadImageAsync, () => !IsBusy);
         SaveImageCommand = new AsyncRelayCommand(SaveImageAsync, () => CanProcess);
+        HomeCommand = new RelayCommand(GoHome, () => HasImage && !IsBusy && _stroke is null);
         ResetCommand = new RelayCommand(Reset, () => CanProcess && !IsShowingOriginal);
         UndoCommand = new RelayCommand(Undo, () => CanProcess && _history.CanUndo);
         RedoCommand = new RelayCommand(Redo, () => CanProcess && _history.CanRedo);
@@ -106,6 +107,9 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     public ICommand LoadImageCommand { get; }
     public ICommand SaveImageCommand { get; }
+
+    /// <summary>Görüntüyü kapatıp açılış (karşılama) ekranına döner; yeni görüntü seçilebilir.</summary>
+    public ICommand HomeCommand { get; }
     public ICommand ResetCommand { get; }
     public ICommand UndoCommand { get; }
     public ICommand RedoCommand { get; }
@@ -769,6 +773,46 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             ShowDisplayedImage();
             StatusMessage = "Önizleme kapatıldı (uygulanmadı).";
         }
+    }
+
+    /// <summary>Açık görüntüyü kapatır ve karşılama ekranına döner. İşlem yapılmışsa önce sorar.</summary>
+    private void GoHome()
+    {
+        if (!HasImage || IsBusy)
+        {
+            return;
+        }
+
+        if (_history.CanUndo && !_dialogService.Confirm("Ana ekrana dön",
+                "Bu görüntü üzerindeki işlemler kaydedilmedi ve kaybolacak.\n\nAna ekrana dönmek istiyor musunuz?"))
+        {
+            return;
+        }
+
+        CancelPreview();
+        CancelInteraction();
+        Roi.Clear();
+        Inspector.Clear();
+        _history.Clear();
+        _current = null;
+        _preview = null;
+        _originalData = null;
+        _filePath = null;
+        _currentSize = null;
+        OriginalImage = null;
+        ProcessedImage = null;
+        Histogram.SetOriginalImage(null);
+        Histogram.SetProcessedImage(null);
+        foreach (var tool in Categories.SelectMany(c => c.Tools))
+        {
+            tool.ClearResults();
+        }
+
+        RefreshCanvasOverlay();
+        OnPropertiesChanged(nameof(HasImage), nameof(WindowTitle), nameof(FileName), nameof(OriginalSizeText),
+            nameof(CurrentStateName), nameof(ImageSizeText));
+        StatusMessage = "Ana ekran. Bir görüntü açın veya örnek seçin.";
+        CommandManager.InvalidateRequerySuggested();
     }
 
     /// <summary>Orijinal görüntüye döner. Sıfırlama da geçmişe yazılır, yani Geri Al ile geri alınabilir.</summary>

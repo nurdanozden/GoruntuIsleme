@@ -28,6 +28,7 @@
         <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}" />
         <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoCommand}" />
         <KeyBinding Key="R" Modifiers="Control" Command="{Binding ResetCommand}" />
+        <KeyBinding Key="H" Modifiers="Control" Command="{Binding HomeCommand}" />
         <KeyBinding Key="Escape" Command="{Binding CancelInteractionCommand}" />
     </Window.InputBindings>
 
@@ -131,6 +132,15 @@
                     BorderThickness="0,0,0,1" Padding="14,9">
                 <DockPanel LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding HomeCommand}" AutomationProperties.Name="Ana Ekran"
+                                ToolTip="Açılış ekranına dönün; başka bir görüntü seçin (Ctrl+H)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE80F;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Ana Ekran" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" />
+
                         <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadImageCommand}"
                                 AutomationProperties.Name="Görüntü Aç" ToolTip="Bilgisayarınızdan bir görüntü açın (Ctrl+O)">
                             <StackPanel Orientation="Horizontal">
