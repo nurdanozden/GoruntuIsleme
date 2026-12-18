@@ -56,6 +56,18 @@ public sealed partial class ImageProcessorService
                 }
             });
         }
+        else if (options.Method == EdgeMethod.Roberts)
+        {
+            magnitude = RobertsMagnitude(gray, w, h);
+        }
+        else if (options.Method == EdgeMethod.SharpenDifference)
+        {
+            magnitude = SharpenDifference(gray, w, h);
+        }
+        else if (options.Method == EdgeMethod.ErosionDifference)
+        {
+            magnitude = ErosionDifference(gray, w, h);
+        }
         else
         {
             bool sobel = options.Method == EdgeMethod.Sobel;
@@ -67,6 +79,64 @@ public sealed partial class ImageProcessorService
         }
 
         return RenderEdges(w, h, magnitude, options.Threshold, options.Color, options.KeepStrength);
+    }
+
+    /// <summary>Roberts Cross: Gx = f(x, y) − f(x+1, y+1), Gy = f(x+1, y) − f(x, y+1); büyüklük √2'ye bölünür.</summary>
+    private static float[] RobertsMagnitude(float[] gray, int w, int h)
+    {
+        var result = new float[gray.Length];
+        Parallel.For(0, h, y =>
+        {
+            int row = y * w, below = Math.Min(y + 1, h - 1) * w;
+            for (int x = 0; x < w; x++)
+            {
+                int right = Math.Min(x + 1, w - 1);
+                float a = gray[row + x] - gray[below + right], b = gray[row + right] - gray[below + x];
+                result[row + x] = MathF.Sqrt((a * a + b * b) / 2);
+            }
+        });
+        return result;
+    }
+
+    /// <summary>
+    /// Netleştirme çekirdeği [0 −2 0; −2 11 −2; 0 −2 0] / 3 ile elde edilen net görüntünün orijinalden mutlak farkı.
+    /// </summary>
+    private static float[] SharpenDifference(float[] gray, int w, int h)
+    {
+        var result = new float[gray.Length];
+        Parallel.For(0, h, y =>
+        {
+            int row = y * w, above = Math.Max(y - 1, 0) * w, below = Math.Min(y + 1, h - 1) * w;
+            for (int x = 0; x < w; x++)
+            {
+                float center = gray[row + x];
+                float sum = gray[row + Math.Max(x - 1, 0)] + gray[row + Math.Min(x + 1, w - 1)] + gray[above + x] + gray[below + x];
+                float sharp = Math.Clamp((11 * center - 2 * sum) / 3, 0, 255);
+                result[row + x] = Math.Abs(sharp - center);
+            }
+        });
+        return result;
+    }
+
+    private static float[] ErosionDifference(float[] gray, int w, int h)
+    {
+        var result = new float[gray.Length];
+        Parallel.For(0, h, y =>
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float min = float.MaxValue;
+                for (int v = Math.Max(0, y - 1); v <= Math.Min(h - 1, y + 1); v++)
+                {
+                    for (int u = Math.Max(0, x - 1); u <= Math.Min(w - 1, x + 1); u++)
+                    {
+                        min = Math.Min(min, gray[v * w + u]);
+                    }
+                }
+                result[y * w + x] = gray[y * w + x] - min;
+            }
+        });
+        return result;
     }
 
     // =====================================================================

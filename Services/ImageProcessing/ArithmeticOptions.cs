@@ -64,7 +64,14 @@ public sealed record MotionOptions(
     int MinArea,
     StructuringElement? Opening,
     MotionView View = MotionView.Marked,
-    bool DrawDeviation = true);
+    bool DrawDeviation = true)
+{
+    /// <summary>
+    /// Sallanan yaprak / dal gibi dağınık hareket elenir: değişen pikselleri sınır kutusunun %30'undan azını dolduran
+    /// parçalar hedef sayılmaz.
+    /// </summary>
+    public bool IgnoreScattered { get; init; }
+}
 
 /// <summary>Algılanan hareketli nesne. Numaralar alana göre büyükten küçüğe verilir: 1 = ana hedef.</summary>
 /// <param name="CenterX">Ağırlık merkezi (piksel indeksi cinsinden).</param>

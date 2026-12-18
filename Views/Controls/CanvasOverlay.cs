@@ -117,6 +117,11 @@ public sealed class CanvasOverlay : FrameworkElement
                 case OverlayMarker marker:
                     DrawMarker(dc, ToScreen(marker.Position), marker.Label, PaletteOf(marker.Tone));
                     break;
+                case OverlaySwatch swatch:
+                    var center = ToScreen(swatch.Position);
+                    dc.DrawEllipse(WhiteBrush, HaloPen, center, 9, 9);
+                    dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromRgb(swatch.R, swatch.G, swatch.B))), null, center, 7, 7);
+                    break;
                 case OverlayCross cross:
                     DrawCross(dc, ToScreen(cross.Position), cross.Faint);
                     break;

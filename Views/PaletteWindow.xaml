@@ -1,0 +1,124 @@
+<Window x:Class="GoruntuIsleme.Views.PaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:GoruntuIsleme.ViewModels"
+        xmlns:behaviors="clr-namespace:GoruntuIsleme.Views.Behaviors"
+        Title="Renk Paleti"
+        Width="452" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource SurfaceBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <StackPanel Margin="20">
+        <!-- Ton (yatay) × doygunluk (dikey) alanı -->
+        <Border x:Name="FieldHost" Height="200" CornerRadius="8" ClipToBounds="True" Cursor="Cross" Background="White"
+                MouseLeftButtonDown="OnFieldDown" MouseMove="OnFieldMove" MouseLeftButtonUp="OnReleased">
+            <Grid>
+                <Image x:Name="Field" Stretch="Fill" />
+                <Canvas>
+                    <Ellipse x:Name="FieldMark" Width="14" Height="14" Stroke="White" StrokeThickness="2.5" IsHitTestVisible="False">
+                        <Ellipse.Effect>
+                            <DropShadowEffect ShadowDepth="0" BlurRadius="4" Opacity="0.6" />
+                        </Ellipse.Effect>
+                    </Ellipse>
+                </Canvas>
+            </Grid>
+        </Border>
+
+        <!-- Açıktan koyuya şerit -->
+        <DockPanel Margin="0,14,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="Açık" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                       VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock DockPanel.Dock="Right" Text="Koyu" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                       VerticalAlignment="Center" Margin="10,0,0,0" />
+            <Border x:Name="ToneHost" Height="24" CornerRadius="6" BorderThickness="1" BorderBrush="{StaticResource DividerBrush}"
+                    Cursor="SizeWE" MouseLeftButtonDown="OnToneDown" MouseMove="OnToneMove" MouseLeftButtonUp="OnReleased">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Offset="0" Color="White" />
+                        <GradientStop Offset="0.5" Color="{Binding PureColor}" />
+                        <GradientStop Offset="1" Color="Black" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Canvas>
+                    <Border x:Name="ToneMark" Width="8" Height="26" Canvas.Top="-2" CornerRadius="3" BorderBrush="White"
+                            BorderThickness="2" Background="#55000000" IsHitTestVisible="False" />
+                </Canvas>
+            </Border>
+        </DockPanel>
+
+        <!-- Seçilen renk -->
+        <Grid Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border CornerRadius="10" Background="{Binding Brush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
+            <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                <UniformGrid Columns="4">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="Kırmızı" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource TextInputStyle}" Text="{Binding R, UpdateSourceTrigger=LostFocus}"
+                                 behaviors:TextBoxBehaviors.CommitOnEnter="True" AutomationProperties.Name="Kırmızı" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="Yeşil" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource TextInputStyle}" Text="{Binding G, UpdateSourceTrigger=LostFocus}"
+                                 behaviors:TextBoxBehaviors.CommitOnEnter="True" AutomationProperties.Name="Yeşil" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="Mavi" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource TextInputStyle}" Text="{Binding B, UpdateSourceTrigger=LostFocus}"
+                                 behaviors:TextBoxBehaviors.CommitOnEnter="True" AutomationProperties.Name="Mavi" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Kod" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource TextInputStyle}" Text="{Binding HexText, Mode=OneWay}" IsReadOnly="True"
+                                 ToolTip="Seçip kopyalayabilirsiniz" AutomationProperties.Name="Renk kodu" />
+                    </StackPanel>
+                </UniformGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="UseButton" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,6,0" Click="OnUse"
+                            Content="Bu Rengi Kullan" Visibility="{Binding IsPicker, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Style="{StaticResource ActionButtonStyle}" Height="32" Padding="12,0" Content="Palete Ekle"
+                            Command="{Binding SaveCommand}" ToolTip="Bu rengi aşağıdaki listeye kaydeder" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Kayıtlı renkler -->
+        <TextBlock Text="Kayıtlı renkler" FontWeight="SemiBold" Margin="0,20,0,8" />
+        <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Text="Beğendiğiniz renkleri “Palete Ekle” ile burada saklayın.">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Saved.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <ItemsControl ItemsSource="{Binding Saved}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:SavedColorViewModel}">
+                    <Button Style="{StaticResource SwatchButtonStyle}" Background="{Binding Brush}" Command="{Binding SelectCommand}"
+                            ToolTip="{Binding Text}" AutomationProperties.Name="{Binding Text}">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Paletten çıkar" Command="{Binding RemoveCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Window>

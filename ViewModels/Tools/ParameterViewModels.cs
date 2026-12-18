@@ -65,6 +65,8 @@ public abstract class ParameterViewModel(OperationParameter definition) : ViewMo
         ColorPickParameter color => new ColorPickParameterViewModel(color),
         ImageFileParameter file => new ImageFileParameterViewModel(file),
         TextParameter text => new TextParameterViewModel(text),
+        ColorParameter color => new ColorParameterViewModel(color),
+        ColorHintsParameter hints => new ColorHintsParameterViewModel(hints),
         _ => throw new NotSupportedException($"Desteklenmeyen parametre türü: {parameter.GetType().Name}"),
     };
 }
@@ -74,14 +76,16 @@ public sealed class SelectableItemViewModel : ViewModelBase
 {
     private bool _isSelected;
 
-    public SelectableItemViewModel(string label, object value, Action<SelectableItemViewModel> onSelect)
+    public SelectableItemViewModel(string label, object value, Action<SelectableItemViewModel> onSelect, string? toolTip = null)
     {
         Label = label;
+        ToolTip = toolTip;
         Value = value;
         Command = new RelayCommand(() => onSelect(this));
     }
 
     public string Label { get; }
+    public string? ToolTip { get; }
     public object Value { get; }
     public ICommand Command { get; }
 
@@ -286,7 +290,7 @@ public sealed class ChoiceParameterViewModel : ParameterViewModel
     public ChoiceParameterViewModel(ChoiceParameter parameter) : base(parameter)
     {
         Options = parameter.Options
-            .Select(o => new SelectableItemViewModel(o.Label, o.Value, Select))
+            .Select(o => new SelectableItemViewModel(o.Label, o.Value, Select, o.ToolTip))
             .ToList();
         _selected = Options[Math.Clamp(parameter.DefaultIndex, 0, Options.Count - 1)];
         _selected.IsSelected = true;
@@ -336,7 +340,7 @@ public sealed class RegionParameterViewModel : ParameterViewModel
 
     public override object? CurrentValue => Roi.Region;
 
-    public override bool IsReady => Roi.Region is not null;
+    public override bool IsReady => Roi.Region is not null || ((RegionParameter)Definition).IsOptional;
 }
 
 /// <summary>Onay kutusu ile açılıp kapatılan seçenek.</summary>
@@ -415,8 +419,8 @@ public sealed class BitMaskParameterViewModel : ParameterViewModel
         }
     }
 
-    /// <summary>Maskenin ikili ve onluk yazımı (ör. "1111 1110 = 254").</summary>
-    public string DisplayValue => $"{Nibble(_value >> 4)} {Nibble(_value & 0xF)} = {_value}";
+    /// <summary>Maskenin ikili yazımı (ör. "1111 1110").</summary>
+    public string DisplayValue => $"{Nibble(_value >> 4)} {Nibble(_value & 0xF)}";
 
     public override object? CurrentValue => _value;
 
@@ -446,10 +450,10 @@ public sealed class BitViewModel(BitMaskParameterViewModel owner, int bit) : Vie
 {
     public string Label { get; } = $"Bit {bit}";
 
-    public string ToolTip { get; } = $"Ağırlık 2^{bit} = {1 << bit}" + bit switch
+    public string ToolTip { get; } = $"Sayıdaki değeri {1 << bit}" + bit switch
     {
-        0 => " · en düşük anlamlı bit (LSB)",
-        7 => " · en yüksek anlamlı bit (MSB)",
+        0 => " (en önemsiz bit)",
+        7 => " (en önemli bit)",
         _ => "",
     };
 
@@ -494,12 +498,10 @@ public sealed class TextParameterViewModel(TextParameter parameter) : ParameterV
     }
 }
 
-/// <summary>Yalnızca bilgi gösteren satır (ör. çekirdek matrisi); metin parametreler değiştikçe yenilenir.</summary>
+/// <summary>Yalnızca bilgi gösteren satır (ör. kullanım ipucu); metin parametreler değiştikçe yenilenir.</summary>
 public sealed class InfoParameterViewModel(InfoParameter parameter) : ParameterViewModel(parameter)
 {
     private string? _text;
-
-    public bool Monospace => parameter.Monospace;
 
     public string? Text
     {
@@ -573,7 +575,7 @@ public sealed class LegendItemViewModel
 /// <summary>Sonuç kutucukları ve ayrıntı metni. Sonucu araç kartı <see cref="SetResult"/> ile yazar.</summary>
 public class ResultParameterViewModel(OperationParameter parameter, string hint) : ParameterViewModel(parameter)
 {
-    private const string EmptyStatus = "Hesaplanmadı";
+    private const string EmptyStatus = "";
 
     private IReadOnlyList<AnalysisCell> _cells = [];
     private string? _details;

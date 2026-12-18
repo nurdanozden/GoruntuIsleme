@@ -45,6 +45,9 @@ public sealed record MorphologyOptions(StructuringElement Element, MorphologyOpe
 
 public enum ObjectPolarity
 {
+    /// <summary>Zemin, görüntünün kenarlarındaki çoğunluktan anlaşılır.</summary>
+    Auto,
+
     /// <summary>Açık zemin üzerinde koyu nesneler.</summary>
     DarkObjects,
 
@@ -91,12 +94,31 @@ public sealed record ObjectCountOptions(
     bool FillHoles,
     int MinArea,
     bool BlackBackground,
-    ObjectClassifier Classifier);
+    ObjectClassifier Classifier)
+{
+    /// <summary>Paraların yazı / tura yüzü kabartma yoğunluğundan tahmin edilir.</summary>
+    public bool DetectFaces { get; init; }
+
+    /// <summary>Tahmin edilen yüzler yer değiştirir (paranın basımına göre kabartma ters dağılabilir).</summary>
+    public bool SwapFaces { get; init; }
+}
+
+public enum CoinFace
+{
+    /// <summary>Yazı.</summary>
+    Tails,
+
+    /// <summary>Tura.</summary>
+    Heads,
+}
 
 /// <summary>Bağlı bileşen. Sınır kutusunun köşeleri nesneye dahil piksellerdir (x2, y2 dahil).</summary>
 /// <param name="Circularity">Alan / (π · Rmax²): daire ≈ 1, kare ≈ 0,64.</param>
 public sealed record DetectedObject(int Number, int Area, int X1, int Y1, int X2, int Y2, double Circularity, ObjectClass Class)
 {
+    /// <summary>Para yüzü tahmini; istenmediyse veya nesne para değilse null.</summary>
+    public CoinFace? Face { get; init; }
+
     public int Width => X2 - X1 + 1;
     public int Height => Y2 - Y1 + 1;
 

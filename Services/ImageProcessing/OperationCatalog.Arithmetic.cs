@@ -4,17 +4,17 @@ using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
 
-/// <summary>"Aritmetik İşlemler, Hareket &amp; Filigran" kartları.</summary>
+/// <summary>İkinci görüntüyle çalışan kartlar (aritmetik, hareket, yansıma), belge temizleme ve filigran.</summary>
 public static partial class OperationCatalog
 {
     private const string SecondImageKey = "arSecond";
 
-    /// <summary>Toplama, hareket algılama ve mantıksal operatör kartlarının ortak ikinci görseli: bir kez yüklenir.</summary>
-    private static readonly ImageFileParameter SecondImage = new(SecondImageKey, "İkinci görsel (P2)")
+    /// <summary>İki görüntüyle çalışan tüm kartların ortak ikinci görüntüsü: bir kez yüklenir.</summary>
+    private static readonly ImageFileParameter SecondImage = new(SecondImageKey, "İkinci görüntü")
     {
         IsShared = true,
-        ButtonLabel = "İkinci Görsel Yükle",
-        Hint = "Boyutu farklıysa otomatik olarak ana görselin boyutuna ölçeklenir. Toplama, hareket algılama ve mantıksal operatör kartlarında ortaktır.",
+        ButtonLabel = "İkinci Görüntüyü Yükle",
+        Hint = "Boyutu farklıysa ana görüntünün boyutuna getirilir.",
     };
 
     private static bool HasSecond(OperationArguments a) => a.Find<LoadedImage>(SecondImageKey) is not null;
@@ -46,72 +46,107 @@ public static partial class OperationCatalog
         var second = a.Get<LoadedImage>(SecondImageKey).Image;
         return second.Width == first.Width && second.Height == first.Height
             ? null
-            : $"2. görsel ölçeklendi: {second.Width}×{second.Height} → {first.Width}×{first.Height}";
+            : $"İkinci görüntü {second.Width}×{second.Height} boyutundan ölçeklendi.";
     }
 
     private static string Lines(params string?[] lines) => string.Join("\n", lines.Where(l => l is not null));
 
     // =====================================================================
-    // İki görüntüyü toplama
+    // İki görüntüyle aritmetik
     // =====================================================================
 
-    private static ImageTool AdditionTool(IImageProcessorService p)
+    private enum TwoImageOperation
     {
-        const string Mode = "adMode", Alpha = "adAlpha", Beta = "adBeta", Result = "adResult";
+        Add,
+        Subtract,
+        Difference,
+        Multiply,
+        Divide,
+    }
 
-        static AdditionMode M(OperationArguments a) => a.Get<AdditionMode>(Mode);
-        static bool IsWeighted(OperationArguments a) => M(a) == AdditionMode.Weighted;
+    private static ChoiceParameter OverflowChoice(string key) => new(key, "0–255 dışına taşan değerler",
+    [
+        new ChoiceOption("Kırp", OverflowMode.Clamp, "Sınırda sabitlenir"),
+        new ChoiceOption("Başa sar", OverflowMode.Wrap, "255'ten sonra yeniden 0'dan başlar"),
+        new ChoiceOption("Ölçekle", OverflowMode.Normalize, "Tüm sonuçlar 0–255 arasına oranlanır, ayrıntı kaybolmaz"),
+    ]);
+
+    private static ImageTool ArithmeticTool(IImageProcessorService p)
+    {
+        const string Operation = "arOperation", Mode = "adMode", Alpha = "adAlpha", Beta = "adBeta", Overflow = "arOverflow";
+
+        static TwoImageOperation Op(OperationArguments a) => a.Get<TwoImageOperation>(Operation);
+        static bool IsAdd(OperationArguments a) => Op(a) == TwoImageOperation.Add;
+        static bool IsWeighted(OperationArguments a) => IsAdd(a) && a.Get<AdditionMode>(Mode) == AdditionMode.Weighted;
 
         var fit = SecondImageFitter(p);
 
-        (ImageData, AnalysisResult) Run(ImageData img, OperationArguments a)
-        {
-            var r = p.AddImages(img, fit(img, a), new AdditionOptions(M(a), a.GetDouble(Alpha), a.GetDouble(Beta)));
-            AnalysisCell[] cells =
-            [
-                new("Ort. parlaklık 1", $"{r.Average1:0.0}", $"ağırlık × {r.Alpha:0.00}"),
-                new("Ort. parlaklık 2", $"{r.Average2:0.0}", $"ağırlık × {r.Beta:0.00}"),
-            ];
-            string range = $"Toplam aralığı: [{r.Minimum:0}, {r.Maximum:0}]";
-            return (r.Image, new AnalysisResult(cells, Lines(
-                M(a) == AdditionMode.Normalized ? $"{range} → [0, 255]" : $"{range} · kırpılan %{r.ClippedRatio * 100:0.0}",
-                ScalingNote(img, a))));
-        }
-
         return new ImageTool(
-            "Görüntü Toplama", "Ağırlıklı · dengeli · normalizasyonlu", "\uE710",
+            "İki Görüntüyle İşlem", "Topla, çıkar, çarp, böl", "\uE8EF",
             [
                 SecondImage,
-                new ChoiceParameter(Mode, "Toplama modu",
+                new ChoiceParameter(Operation, "İşlem",
                 [
-                    new ChoiceOption("Manuel ağırlıklı", AdditionMode.Weighted),
-                    new ChoiceOption("Otomatik parlaklık dengeli", AdditionMode.BrightnessBalanced),
-                    new ChoiceOption("Normalizasyonlu doğrudan", AdditionMode.Normalized),
-                ]) { Columns = 1 },
-                new DoubleRangeParameter(Alpha, "Oran 1 (α · ana görsel)", 0, 2, 0.5, 0.05, [0, 0.5, 1, 1.5, 2])
+                    new ChoiceOption("Topla", TwoImageOperation.Add, "İki görüntüyü üst üste bindirir"),
+                    new ChoiceOption("Çıkar", TwoImageOperation.Subtract, "Ana görüntüden ikinciyi çıkarır"),
+                    new ChoiceOption("Fark", TwoImageOperation.Difference, "Mutlak fark: değişen yerler parlak görünür"),
+                    new ChoiceOption("Çarp", TwoImageOperation.Multiply, "İkinci görüntü maske gibi davranır: beyaz yerler kalır, siyah yerler kararır"),
+                    new ChoiceOption("Böl", TwoImageOperation.Divide, "Ana görüntüyü ikinciye böler; düzensiz ışığı dengelemek için kullanılır"),
+                ]) { Columns = 5 },
+                new ChoiceParameter(Mode, "Toplama biçimi",
+                [
+                    new ChoiceOption("Oranları ben seçeyim", AdditionMode.Weighted),
+                    new ChoiceOption("Parlaklıkları dengele", AdditionMode.BrightnessBalanced, "Koyu görüntüye daha büyük ağırlık verilir"),
+                    new ChoiceOption("Doğrudan topla ve ölçekle", AdditionMode.Normalized, "Kırpılmadan toplanır, sonuç 0–255 arasına oranlanır"),
+                ]) { Columns = 1, VisibleWhen = IsAdd },
+                new DoubleRangeParameter(Alpha, "Ana görüntünün oranı", 0, 2, 0.5, 0.05, [0, 0.5, 1, 1.5, 2])
                     { AllowTextInput = true, VisibleWhen = IsWeighted },
-                new DoubleRangeParameter(Beta, "Oran 2 (β · ikinci görsel)", 0, 2, 0.5, 0.05, [0, 0.5, 1, 1.5, 2])
+                new DoubleRangeParameter(Beta, "İkinci görüntünün oranı", 0, 2, 0.5, 0.05, [0, 0.5, 1, 1.5, 2])
                     { AllowTextInput = true, VisibleWhen = IsWeighted },
-                new InfoParameter("adRule", "Formül")
-                {
-                    Text = a => M(a) switch
-                    {
-                        AdditionMode.Weighted => "α·P1 + β·P2, sonuç 0–255'e kırpılır.",
-                        AdditionMode.BrightnessBalanced => "α = ort2 / (ort1 + ort2), β = ort1 / (ort1 + ort2): koyu görsel daha büyük ağırlık alır.",
-                        _ => "T = P1 + P2 (0–510), sonuç = (T − min) / (max − min) × 255. Kırpma yapılmaz.",
-                    },
-                },
-                new ResultParameter(Result, "Sonuç"),
+                OverflowChoice(Overflow) with { VisibleWhen = a => !IsAdd(a) },
             ],
             [
-                ToolAction.WithResult("Topla", "İkinci görseli mevcut (işlenmiş) görüntüyle seçili modda toplar",
-                    a => "Görüntü Toplama · " + M(a) switch
+                new ToolAction("Uygula", "Seçili işlemi ana görüntü ile ikinci görüntü arasında yapar",
+                    a => Op(a) switch
                     {
-                        AdditionMode.Weighted => $"{a.GetDouble(Alpha):0.00}·P1 + {a.GetDouble(Beta):0.00}·P2",
-                        AdditionMode.BrightnessBalanced => "parlaklık dengeli",
-                        _ => "normalizasyonlu",
+                        TwoImageOperation.Add => "Toplama",
+                        TwoImageOperation.Subtract => "Çıkarma",
+                        TwoImageOperation.Difference => "Mutlak Fark",
+                        TwoImageOperation.Multiply => "Çarpma",
+                        _ => "Bölme",
                     } + $" · {SecondName(a)}",
-                    Result, Run) with { EnabledWhen = HasSecond },
+                    (img, a) => Op(a) == TwoImageOperation.Add
+                        ? p.AddImages(img, fit(img, a), new AdditionOptions(a.Get<AdditionMode>(Mode), a.GetDouble(Alpha), a.GetDouble(Beta))).Image
+                        : p.CombineImages(img, fit(img, a), Op(a) switch
+                        {
+                            TwoImageOperation.Subtract => ArithmeticOperation.Subtract,
+                            TwoImageOperation.Difference => ArithmeticOperation.AbsoluteDifference,
+                            TwoImageOperation.Multiply => ArithmeticOperation.Multiply,
+                            _ => ArithmeticOperation.Divide,
+                        }, a.Get<OverflowMode>(Overflow)))
+                {
+                    EnabledWhen = HasSecond,
+                },
+            ])
+        {
+            LivePreview = true,
+        };
+    }
+
+    private static ImageTool ScalePixelsTool(IImageProcessorService p)
+    {
+        const string Factor = "spFactor", Overflow = "spOverflow";
+
+        return new ImageTool(
+            "Sabit Sayıyla Çarpma", "Tüm renk değerlerini bir sayıyla çarp", "\uE8EC",
+            [
+                new DoubleRangeParameter(Factor, "Çarpan", 0, 5, 1.5, 0.05, [0.5, 1.5, 2, 3]) { AllowTextInput = true },
+                OverflowChoice(Overflow),
+            ],
+            [
+                new ToolAction("Uygula", "1'den büyük sayılar aydınlatır, küçük sayılar karartır",
+                    a => $"Çarpma · ×{a.GetDouble(Factor):0.00}",
+                    (img, a) => p.ScalePixels(img, a.GetDouble(Factor), a.Get<OverflowMode>(Overflow))),
             ])
         {
             LivePreview = true,
@@ -119,13 +154,58 @@ public static partial class OperationCatalog
     }
 
     // =====================================================================
-    // Hareket algılama (foto kapan)
+    // Cam yansıması giderme
+    // =====================================================================
+
+    private static ImageTool ReflectionRemovalTool(IImageProcessorService p)
+    {
+        const string Area = "rfArea", Threshold = "rfThreshold", Feather = "rfFeather";
+
+        static bool IsDrawn(OperationArguments a) => a.GetBool(Area);
+
+        var fit = SecondImageFitter(p);
+
+        return new ImageTool(
+            "Cam Yansımasını Giderme", "Işık açık ve kapalı iki fotoğrafı birleştir", "\uE91B",
+            [
+                new InfoParameter("rfInfo", "Nasıl kullanılır?")
+                {
+                    Text = _ => "Ana görüntü oda ışığı açıkken, ikinci görüntü aynı yerden ışık kapalıyken çekilmiş olmalı. " +
+                                "Cam bölgesi ışıksız, oda ışıklı fotoğraftan alınır.",
+                },
+                SecondImage,
+                new ChoiceParameter(Area, "Cam bölgesi",
+                [
+                    new ChoiceOption("Otomatik bul", false, "Işıksız fotoğrafta parlak kalan yerler cam kabul edilir"),
+                    new ChoiceOption("Ben çizeyim", true),
+                ]),
+                new IntRangeParameter(Threshold, "Parlaklık eşiği", 1, 255, 50, [30, 50, 80, 120])
+                    { AllowTextInput = true, VisibleWhen = a => !IsDrawn(a) },
+                new RegionParameter(RoiKey, "Bölge") { IsOptional = true, VisibleWhen = IsDrawn },
+                new IntRangeParameter(Feather, "Geçiş yumuşaklığı", 0, 60, 8, [0, 8, 20, 40], v => $"{v} px"),
+            ],
+            [
+                new ToolAction("Yansımayı Gider", "İki fotoğrafın temiz kısımlarını birleştirir",
+                    _ => "Cam Yansıması Giderme",
+                    (img, a) => p.RemoveReflection(img, fit(img, a), new ReflectionOptions(
+                        a.GetInt(Threshold), a.GetInt(Feather), IsDrawn(a) ? a.Get<PolygonRegion>(RoiKey) : null)))
+                {
+                    EnabledWhen = a => HasSecond(a) && (!IsDrawn(a) || a.Find<PolygonRegion>(RoiKey) is not null),
+                },
+            ])
+        {
+            LivePreview = true,
+        };
+    }
+
+    // =====================================================================
+    // Hareket algılama (fotokapan)
     // =====================================================================
 
     private static ImageTool MotionTool(IImageProcessorService p)
     {
         const string Threshold = "mtThreshold", MinArea = "mtMinArea", Opening = "mtOpening", Element = "mtElement",
-            View = "mtView", Deviation = "mtDeviation", Target = "mtTarget", Margin = "mtMargin", Result = "mtResult";
+            View = "mtView", Deviation = "mtDeviation", Scattered = "mtScattered", Target = "mtTarget", Margin = "mtMargin", Result = "mtResult";
         const int MaxListed = 100;
 
         static MotionOptions Options(OperationArguments a) => new(
@@ -133,28 +213,30 @@ public static partial class OperationCatalog
             a.GetInt(MinArea),
             a.GetBool(Opening) ? a.Get<StructuringElement>(Element) : null,
             a.Get<MotionView>(View),
-            a.GetBool(Deviation));
+            a.GetBool(Deviation))
+        {
+            IgnoreScattered = a.GetBool(Scattered),
+        };
 
         static string Pixels(double v) => $"{v:+0.0;−0.0;0.0} px";
 
         static AnalysisResult Report(MotionResult r, MotionTarget? focus, params string?[] notes)
         {
             AnalysisCell[] cells = focus is null
-                ? [new("Hedef", "0", "hareket algılanmadı")]
+                ? [new("Hedef", "0", "hareket yok")]
                 :
                 [
-                    new("Hedef sayısı", r.Targets.Count.ToString(), $"aşağıda: #{focus.Number}"),
-                    new("Alan", $"{focus.Area:N0}", "px²"),
-                    new("Sapma dx", Pixels(focus.DeltaX), focus.DeltaX >= 0 ? "ortanın sağında" : "ortanın solunda"),
-                    new("Sapma dy", Pixels(focus.DeltaY), focus.DeltaY >= 0 ? "ortanın altında" : "ortanın üstünde"),
+                    new("Hedef", r.Targets.Count.ToString(), $"gösterilen: {focus.Number}."),
+                    new("Büyüklük", $"{focus.Area:N0}", "piksel"),
+                    new("Yatay sapma", Pixels(focus.DeltaX), focus.DeltaX >= 0 ? "ortanın sağında" : "ortanın solunda"),
+                    new("Dikey sapma", Pixels(focus.DeltaY), focus.DeltaY >= 0 ? "ortanın altında" : "ortanın üstünde"),
                 ];
 
-            var lines = new List<string?> { $"Değişen piksel %{r.ChangedRatio * 100:0.00} · {r.NoiseCount} küçük parça elendi" };
+            var lines = new List<string?> { $"Görüntünün %{r.ChangedRatio * 100:0.0} kadarı değişti, {r.NoiseCount} küçük parça elendi." };
             lines.AddRange(notes);
             lines.AddRange(r.Targets.Take(MaxListed).Select(t =>
-                $"#{t.Number} · {t.Area:N0} px² · merkez ({t.CenterX:0.0}, {t.CenterY:0.0})\n" +
-                $"   dx {Pixels(t.DeltaX)}, dy {Pixels(t.DeltaY)}\n" +
-                $"   kutu ({t.X1}, {t.Y1}) – ({t.X2}, {t.Y2})"));
+                $"{t.Number}. hedef · merkez ({t.CenterX:0}, {t.CenterY:0})\n" +
+                $"   yatay {Pixels(t.DeltaX)}, dikey {Pixels(t.DeltaY)}"));
             if (r.Targets.Count > MaxListed)
             {
                 lines.Add($"… ve {r.Targets.Count - MaxListed} hedef daha");
@@ -184,65 +266,56 @@ public static partial class OperationCatalog
             int number = a.GetInt(Target);
             if (r.Targets.Count == 0)
             {
-                throw new InvalidOperationException("Hareketli nesne bulunamadı. Fark eşiğini veya minimum alanı düşürün.");
+                throw new InvalidOperationException("Hareketli nesne bulunamadı. Fark eşiğini veya en küçük hedef boyutunu düşürün.");
             }
             if (number > r.Targets.Count)
             {
-                throw new InvalidOperationException($"#{number} numaralı hedef yok; {r.Targets.Count} hedef bulundu.");
+                throw new InvalidOperationException($"{number}. hedef yok; {r.Targets.Count} hedef bulundu.");
             }
 
             var target = r.Targets[number - 1];
             var (image, zoom) = p.ZoomToTarget(source, target, a.GetInt(Margin) / 100.0);
             sources.Add(image, source);
-            return (image, Report(r, target, $"#{number} yakınlaştırıldı: {zoom:0.0}×", ScalingNote(source, a)));
+            return (image, Report(r, target, $"{number}. hedef {zoom:0.0} kat yakınlaştırıldı.", ScalingNote(source, a)));
         }
 
         return new ImageTool(
-            "Hareket Algılama", "Foto kapan: |P1 − P2| · hedef işaretleme", "\uE722",
+            "Hareket Algılama (Fotokapan)", "İki kare arasında hareket edeni bul", "\uE722",
             [
-                SecondImage,
-                new InfoParameter("mtInfo", "Nasıl kullanılır")
+                new InfoParameter("mtInfo", "Nasıl kullanılır?")
                 {
-                    Text = _ => "Ana görsel incelenecek kare, ikinci görsel boş sahne veya önceki karedir. Kamera iki karede de sabit olmalıdır. " +
-                        "Nesne iki karede de varsa hem eski hem yeni yeri işaretlenir.",
+                    Text = _ => "Ana görüntü incelenecek kare, ikinci görüntü boş sahne veya önceki karedir. Kamera iki karede de aynı yerde durmalıdır.",
                 },
-                new IntRangeParameter(Threshold, "Fark eşik değeri", 0, 255, 40, [15, 25, 40, 60, 100]) { AllowTextInput = true },
-                new IntRangeParameter(MinArea, "Minimum alan (gürültü eleme)", 0, 50000, 200, [0, 50, 200, 1000, 5000], v => $"{v} px²")
-                    { AllowTextInput = true },
-                new BoolParameter(Opening, "Gürültüyü Açma (Opening) ile temizle", true)
-                    { ToolTip = "Etiketlemeden önce maskeye aşındırma + yayma uygulanır" },
-                StructuringElementChoice(Element, "Açma şablonu") with { VisibleWhen = a => a.GetBool(Opening) },
-                new ChoiceParameter(View, "Görünüm",
+                SecondImage,
+                new IntRangeParameter(Threshold, "Fark eşiği (küçüldükçe daha duyarlı)", 0, 255, 40, [15, 25, 40, 60, 100]) { AllowTextInput = true },
+                new IntRangeParameter(MinArea, "En küçük hedef", 0, 50000, 200, [0, 50, 200, 1000, 5000], v => $"{v} piksel") { AllowTextInput = true },
+                new ChoiceParameter(View, "Gösterim",
                 [
                     new ChoiceOption("İşaretli", MotionView.Marked),
-                    new ChoiceOption("|P1 − P2|", MotionView.Difference),
-                    new ChoiceOption("Maske", MotionView.Mask),
+                    new ChoiceOption("Fark", MotionView.Difference),
+                    new ChoiceOption("Siyah-beyaz", MotionView.Mask),
                 ]),
-                new BoolParameter(Deviation, "Ortadan ana hedefe dx / dy çizgisi çiz", true)
-                    { VisibleWhen = a => a.Get<MotionView>(View) == MotionView.Marked },
-                new IntRangeParameter(Target, "Yakınlaştırılacak hedef", 1, 20, 1, [1, 2, 3, 4, 5], v => $"#{v}")
-                    { AllowTextInput = true },
-                new IntRangeParameter(Margin, "Yakınlaştırma kenar payı", 0, 100, 10, [0, 10, 25, 50], v => $"%{v}"),
-                new ResultParameter(Result, "Sonuç")
-                {
-                    Hint = "Hedefler alana göre numaralanır: #1 en büyük olandır.",
-                },
+                new IntRangeParameter(Target, "Yakınlaştırılacak hedef", 1, 20, 1, [1, 2, 3, 4, 5], v => $"{v}. hedef"),
+                new BoolParameter(Scattered, "Yaprak ve dal kıpırtısını yok say")
+                    { ToolTip = "Dağınık, seyrek değişimler hedef sayılmaz" },
+                new BoolParameter(Opening, "Küçük gürültüleri temizle", true) { IsAdvanced = true },
+                StructuringElementChoice(Element, "Temizleme şablonu") with { IsAdvanced = true, VisibleWhen = a => a.GetBool(Opening) },
+                new BoolParameter(Deviation, "Merkezden hedefe sapma çizgisi çiz", true)
+                    { IsAdvanced = true, VisibleWhen = a => a.Get<MotionView>(View) == MotionView.Marked },
+                new IntRangeParameter(Margin, "Yakınlaştırmada kenar payı", 0, 100, 10, [0, 10, 25, 50], v => $"%{v}") { IsAdvanced = true },
+                new ResultParameter(Result, "Sonuç"),
             ],
             [
-                ToolAction.WithResult("Hareketi Algıla ve İşaretle",
-                    "|P1 − P2| → eşikleme → (açma) → 8-komşulu etiketleme → minimum alan.\n" +
-                    "Ağırlık merkezine kırmızı + (artikel), çevresine sınır kutusu çizilir.",
+                ToolAction.WithResult("Hareketi Bul ve İşaretle", "Değişen nesneleri çerçeveler; en büyük hedef 1 numaradır",
                     a => "Hareket Algılama" + a.Get<MotionView>(View) switch
                     {
-                        MotionView.Difference => " · mutlak fark",
-                        MotionView.Mask => $" · maske · eşik {a.GetInt(Threshold)}",
-                        _ => $" · eşik {a.GetInt(Threshold)} · min {a.GetInt(MinArea)} px²",
+                        MotionView.Difference => " · fark",
+                        MotionView.Mask => " · siyah-beyaz",
+                        _ => "",
                     },
                     Result, Detect) with { EnabledWhen = HasSecond },
-                ToolAction.WithResult("Hedefi Yakınlaştır (Auto-Zoom)",
-                    "Seçili hedefin sınır kutusunu işaretsiz görüntüden kırpıp büyütür (en fazla 8×).\n" +
-                    "Tam görüntüye Geri Al ile veya yeniden algılayarak dönülür.",
-                    a => $"Auto-Zoom · hedef #{a.GetInt(Target)}",
+                ToolAction.WithResult("Hedefi Yakınlaştır", "Seçili hedefi işaretsiz görüntüden keser ve büyütür",
+                    a => $"Yakınlaştırma · {a.GetInt(Target)}. hedef",
                     Result, Zoom) with { EnabledWhen = HasSecond },
             ])
         {
@@ -269,33 +342,24 @@ public static partial class OperationCatalog
             a.GetBool(Auto) ? null : a.GetInt(Threshold));
 
         return new ImageTool(
-            "Gölgeli Belge Temizleme", "Zemin ışığını çıkarır, yazıyı netleştirir", "\uE8A5",
+            "Belge Gölgesini Temizleme", "Gölgeli kâğıdı düz beyaz yap", "\uE8A5",
             [
-                new IntRangeParameter(Window, "Zemin penceresi", ShadowRemovalOptions.MinWindow, ShadowRemovalOptions.MaxWindow, 21,
+                new IntRangeParameter(Window, "Pencere (yazı kalınlığından büyük olmalı)", ShadowRemovalOptions.MinWindow, ShadowRemovalOptions.MaxWindow, 21,
                     [11, 21, 35, 51, 101], v => $"{WindowSize(v)} × {WindowSize(v)}"),
-                new BoolParameter(Strengthen, "Gölgede kalan yazıyı güçlendir")
-                {
-                    ToolTip = "Zemin tahmininden yazı çıkarılır (morfolojik kapama) ve fark yerel ışığa bölünür;\nkoyu gölgedeki yazı da aydınlıktaki kadar koyu çıkar.",
-                },
-                new InfoParameter("sdRule", "Formül")
-                {
-                    Text = a => (a.GetBool(Strengthen)
-                        ? "(Orijinal − ZeminTahmini) × 255 / ZeminTahmini + 255"
-                        : "Orijinal − ZeminTahmini + 255") +
-                        ", ardından [0, 255]'e normalizasyon. Pencere, harf çizgilerinin kalınlığından belirgin büyük olmalıdır.",
-                },
+                new BoolParameter(Strengthen, "Gölgede kalan yazıyı koyulaştır")
+                    { ToolTip = "Koyu gölgedeki yazı da aydınlıktaki kadar koyu çıkar" },
                 new ChoiceParameter(Output, "Çıktı",
                 [
                     new ChoiceOption("Renkli", ShadowOutput.Color),
                     new ChoiceOption("Gri", ShadowOutput.Grayscale),
-                    new ChoiceOption("S/B belge", ShadowOutput.BlackWhite),
+                    new ChoiceOption("Siyah-beyaz", ShadowOutput.BlackWhite),
                 ], DefaultIndex: 1),
-                new BoolParameter(Auto, "Eşiği otomatik bul (Otsu)", true) { VisibleWhen = IsBlackWhite },
+                new BoolParameter(Auto, "Eşiği kendisi bulsun", true) { VisibleWhen = IsBlackWhite },
                 new IntRangeParameter(Threshold, "Eşik değeri", 1, 255, 160, [100, 130, 160, 190, 220])
                     { AllowTextInput = true, VisibleWhen = a => IsBlackWhite(a) && !a.GetBool(Auto) },
             ],
             [
-                new ToolAction("Gölgeyi Temizle", "Düzensiz aydınlatmayı giderir, zemini beyaza çeker",
+                new ToolAction("Gölgeyi Temizle", "Düzensiz ışığı giderir, kâğıdı beyaza çeker",
                     a =>
                     {
                         var o = Options(a);
@@ -303,9 +367,9 @@ public static partial class OperationCatalog
                         {
                             ShadowOutput.Color => "renkli",
                             ShadowOutput.Grayscale => "gri",
-                            _ => o.Threshold is { } t ? $"S/B eşik {t}" : "S/B Otsu",
+                            _ => "siyah-beyaz",
                         };
-                        return $"Gölge Temizleme · {o.WindowSize}×{o.WindowSize} · {output}" + (o.StrengthenText ? " · güçlendirilmiş" : "");
+                        return $"Gölge Temizleme · {output}";
                     },
                     (img, a) => p.RemoveShadow(img, Options(a))),
             ])
@@ -321,7 +385,7 @@ public static partial class OperationCatalog
     private static ImageTool WatermarkTool(IImageProcessorService p)
     {
         const string Text = "wmText", Size = "wmSize", Angle = "wmAngle", Opacity = "wmOpacity", Color = "wmColor",
-            Red = "wmR", Green = "wmG", Blue = "wmB", Layout = "wmLayout", Gap = "wmGap";
+            CustomColor = "wmCustom", Layout = "wmLayout", Gap = "wmGap";
         const int Custom = -1; // diğer renk seçenekleri 0xRRGGBB
 
         static bool IsCustom(OperationArguments a) => a.GetInt(Color) == Custom;
@@ -330,27 +394,20 @@ public static partial class OperationCatalog
         static WatermarkOptions Options(OperationArguments a)
         {
             int rgb = IsCustom(a)
-                ? (a.GetInt(Red) << 16) | (a.GetInt(Green) << 8) | a.GetInt(Blue)
+                ? (a.Get<Rgb>(CustomColor).R << 16) | (a.Get<Rgb>(CustomColor).G << 8) | a.Get<Rgb>(CustomColor).B
                 : a.GetInt(Color);
             return new WatermarkOptions(
                 a.Get<string>(Text).Trim(), a.GetInt(Size), a.GetInt(Angle), a.GetInt(Opacity) / 100.0,
                 ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb), a.Get<WatermarkLayout>(Layout), a.GetInt(Gap) / 100.0);
         }
 
-        static IntRangeParameter Channel(string key, string label, int value) =>
-            new(key, label, 0, 255, value) { AllowTextInput = true, VisibleWhen = IsCustom };
-
         return new ImageTool(
-            "Filigran (Watermark)", "Çapraz, saydam yazı ekler", "\uE8D2",
+            "Filigran", "Saydam yazı ekle (watermark)", "\uE8D2",
             [
-                new TextParameter(Text, "Metin", "FİLİGRAN") { MaxLength = WatermarkOptions.MaxTextLength },
+                new TextParameter(Text, "Yazı", "FİLİGRAN") { MaxLength = WatermarkOptions.MaxTextLength },
                 new IntRangeParameter(Size, "Yazı boyutu", 8, 600, 64, [24, 48, 64, 128, 256], v => $"{v} px") { AllowTextInput = true },
                 new IntRangeParameter(Angle, "Açı", -90, 90, -45, [-90, -45, 0, 45, 90], v => $"{v}°") { AllowTextInput = true },
-                new InfoParameter("wmAngleInfo", "Açı yönü")
-                {
-                    Text = _ => "−45°: sol alttan sağ üste · +45°: sol üstten sağ alta (pozitif açı saat yönünde).",
-                },
-                new IntRangeParameter(Opacity, "Saydamlık / Opacity (%100 = opak)", 5, 100, 30, [10, 30, 50, 75, 100], v => $"%{v}") { AllowTextInput = true },
+                new IntRangeParameter(Opacity, "Belirginlik", 5, 100, 30, [10, 30, 50, 75, 100], v => $"%{v}") { AllowTextInput = true },
                 new ChoiceParameter(Color, "Renk",
                 [
                     new ChoiceOption("Beyaz", 0xFFFFFF),
@@ -360,23 +417,20 @@ public static partial class OperationCatalog
                     new ChoiceOption("Mavi", 0x1E50DC),
                     new ChoiceOption("Özel", Custom),
                 ], DefaultIndex: 2) { Columns = 3 }, // gri hem açık hem koyu zeminde görünür
-                Channel(Red, "Kırmızı (R)", 255),
-                Channel(Green, "Yeşil (G)", 200),
-                Channel(Blue, "Mavi (B)", 0),
+                new ColorParameter(CustomColor, "Özel renk", new Rgb(255, 200, 0)) { VisibleWhen = IsCustom },
                 new ChoiceParameter(Layout, "Yerleşim",
                 [
                     new ChoiceOption("Ortada", WatermarkLayout.Centered),
-                    new ChoiceOption("Döşeli (tiled)", WatermarkLayout.Tiled),
+                    new ChoiceOption("Tüm görüntüye", WatermarkLayout.Tiled),
                 ]),
-                new IntRangeParameter(Gap, "Döşeme aralığı", 25, 600, 150, [50, 150, 300, 500], v => $"%{v}") { VisibleWhen = IsTiled },
+                new IntRangeParameter(Gap, "Yazılar arası boşluk", 25, 600, 150, [50, 150, 300, 500], v => $"%{v}") { VisibleWhen = IsTiled },
             ],
             [
-                new ToolAction("Filigran Uygula", "Yazıyı görüntünün üzerine işler: yeni = renk × opaklık + eski × (1 − opaklık)",
+                new ToolAction("Filigranı Ekle", "Yazıyı görüntünün üzerine işler",
                     a =>
                     {
                         string text = a.Get<string>(Text).Trim();
-                        return $"Filigran · “{(text.Length > 20 ? text[..20] + "…" : text)}” · {a.GetInt(Angle)}° · %{a.GetInt(Opacity)}" +
-                            (IsTiled(a) ? " · döşeli" : "");
+                        return $"Filigran · “{(text.Length > 20 ? text[..20] + "…" : text)}”";
                     },
                     (img, a) => p.AddWatermark(img, Options(a)))
                 {

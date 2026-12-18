@@ -38,7 +38,7 @@ public sealed partial class ImageProcessorService
 
         if (key is null && !HasTransparency(source))
         {
-            throw new InvalidOperationException("Önce “Arka Plan Rengi Seç” ile kaldırılacak rengi seçin.");
+            throw new InvalidOperationException("Önce “Rengi Görüntüden Al” butonuna basın ve görüntüde kaldırılacak zemine tıklayın.");
         }
         var foreground = key is null ? source : RemoveBackground(source, key);
 

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
@@ -98,49 +97,6 @@ public static class SharpeningKernels
 
     /// <summary>Unsharp masking'de Gauss bulanıklığının σ'sı (çekirdek boyutundan: 3×3 → 0.8 … 9×9 → 1.7).</summary>
     public static double BlurSigma(int size) => 0.3 * ((size - 1) * 0.5 - 1) + 0.8;
-
-    public static string Describe(SharpeningOptions o)
-    {
-        var sb = new StringBuilder();
-        string k = o.Amount.ToString("0.0#", CultureInfo.CurrentCulture);
-        if (o.IsUnsharp)
-        {
-            string blur = o.Method switch
-            {
-                SharpenMethod.UnsharpMean => "MeanBlur",
-                SharpenMethod.UnsharpMedian => "MedianBlur",
-                _ => $"GaussBlur (σ {BlurSigma(o.KernelSize).ToString("0.0", CultureInfo.CurrentCulture)})",
-            };
-            sb.AppendLine("g = f + k · (f − bulanık)");
-            sb.AppendLine($"bulanık = {blur} {o.KernelSize}×{o.KernelSize}");
-            sb.Append($"k = {k}");
-        }
-        else
-        {
-            var m = SharpenMatrix(o.Method, o.KernelSize, o.Amount);
-            bool integral = m.Cast<double>().All(v => Math.Abs(v - Math.Round(v)) < 1e-9);
-            sb.AppendLine($"Çekirdek (k = {k}, Σ = 1)");
-            int width = integral ? 3 : 6;
-            for (int j = 0; j < o.KernelSize; j++)
-            {
-                for (int i = 0; i < o.KernelSize; i++)
-                {
-                    if (i > 0) sb.Append(' ');
-                    double v = m[j, i];
-                    string text = integral ? Math.Round(v).ToString(CultureInfo.InvariantCulture)
-                        : v == 0 ? "0" : v.ToString("0.00", CultureInfo.CurrentCulture);
-                    sb.Append(text.PadLeft(width));
-                }
-                sb.AppendLine();
-            }
-        }
-
-        sb.AppendLine();
-        sb.Append(o.Range == RangeMode.Clamp
-            ? "Taşma: 0–255 dışı kırpılır"
-            : "Taşma: min-max normalize\nv' = (v−min)/(max−min)·255");
-        return sb.ToString().TrimEnd();
-    }
 }
 
 /// <summary>

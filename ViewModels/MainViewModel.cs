@@ -28,8 +28,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     private const string AppTitle = "Görüntü İşleme";
     private const string OriginalStateName = "Orijinal";
     private const string EmptyValue = "—";
-    private const string DefaultHistogramHint =
-        "İpucu: Kontrast Germe veya Aralık Eşikleme kartını açıp sınırları grafikten seçebilirsiniz.";
 
     private readonly IImageFileService _fileService;
     private readonly IDialogService _dialogService;
@@ -53,9 +51,11 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     private BitmapSource? _originalImage;
     private BitmapSource? _processedImage;
     private bool _isBusy;
-    private string _statusMessage = "Başlamak için bir görsel yükleyin.";
-    private string? _lastOperationName;
-    private TimeSpan? _lastOperationDuration;
+    private string _statusMessage = "Başlamak için bir görüntü açın.";
+    private ToolCategoryViewModel? _selectedCategory;
+    private string _searchText = string.Empty;
+    private IReadOnlyList<ToolViewModel> _visibleTools = [];
+    private bool _isHistogramVisible = true;
     private CanvasOverlayScene? _canvasOverlay;
     private bool _isCanvasPicking;
     private (int Width, int Height)? _currentSize;
@@ -85,11 +85,19 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         ProcessedPointerCommand = new RelayCommand<ImagePointerInfo>(info => OnPointer(info, isProcessedPanel: true));
         CancelInteractionCommand = new RelayCommand(CancelInteraction);
 
+        OpenPaletteCommand = new RelayCommand(() => _dialogService.ShowPalette());
+        ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty);
+        Samples = SampleImages.Find().Select(s => new SampleViewModel(s.Name, new AsyncRelayCommand(
+            () => LoadImageFromPathAsync(s.Path), () => !IsBusy))).ToList();
+
         Categories = OperationCatalog.Create(imageProcessor)
             .Select(category => new ToolCategoryViewModel(
                 category.Title,
-                category.Tools.Select(tool => new ToolViewModel(tool, this)).ToList()))
+                category.Glyph,
+                category.Tools.Select(tool => new ToolViewModel(tool, this)).ToList(),
+                SelectCategory))
             .ToList();
+        Categories[0].IsSelected = true;
 
         UpdateHistogramMarkers();
     }
@@ -102,6 +110,13 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     public ICommand UndoCommand { get; }
     public ICommand RedoCommand { get; }
 
+    public ICommand OpenPaletteCommand { get; }
+    public ICommand ClearSearchCommand { get; }
+
+    /// <summary>Programla gelen örnek görüntüler.</summary>
+    public IReadOnlyList<SampleViewModel> Samples { get; }
+    public bool HasSamples => Samples.Count > 0;
+
     /// <summary>Panellerdeki fare hareketi/tıklaması (piksel müfettişi ve poligon çizimi).</summary>
     public ICommand OriginalPointerCommand { get; }
     public ICommand ProcessedPointerCommand { get; }
@@ -109,7 +124,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     /// <summary>Esc: poligon çizimini veya görüntü üzerindeki fare seçimini iptal eder.</summary>
     public ICommand CancelInteractionCommand { get; }
 
-    public IReadOnlyList<ToolCategoryViewModel> Categories { get; }
+    public IReadOnlyList<ToolCategoryViewModel> Categories { get; } = [];
 
     public RoiSelectionViewModel Roi { get; }
     public PixelInspectorViewModel Inspector { get; }
@@ -117,7 +132,80 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     #endregion
 
+    #region Araç menüsü
+
+    /// <summary>Seçili kategorinin araçları; arama yapılıyorsa tüm kategorilerden eşleşenler.</summary>
+    public IReadOnlyList<ToolViewModel> VisibleTools
+    {
+        get => _visibleTools;
+        private set
+        {
+            _visibleTools = value;
+            if (ExpandedTool is { } open && !value.Contains(open))
+            {
+                open.IsExpanded = false; // görünmeyen kartın önizlemesi ekranda kalmasın
+            }
+            OnPropertiesChanged(nameof(VisibleTools), nameof(PanelTitle), nameof(IsSearchEmpty));
+        }
+    }
+
+    public string PanelTitle => IsSearching ? "Arama sonuçları" : _selectedCategory?.Title ?? string.Empty;
+
+    public bool IsSearching => !string.IsNullOrWhiteSpace(_searchText);
+
+    public bool IsSearchEmpty => IsSearching && _visibleTools.Count == 0;
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetProperty(ref _searchText, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(IsSearching));
+                RefreshVisibleTools();
+            }
+        }
+    }
+
+    private void SelectCategory(ToolCategoryViewModel category)
+    {
+        _selectedCategory = category;
+        foreach (var other in Categories)
+        {
+            if (!ReferenceEquals(other, category))
+            {
+                other.IsSelected = false;
+            }
+        }
+
+        if (IsSearching)
+        {
+            SearchText = string.Empty;
+        }
+        else
+        {
+            RefreshVisibleTools();
+        }
+    }
+
+    private void RefreshVisibleTools()
+    {
+        string[] words = TurkishText.Fold(_searchText).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        VisibleTools = words.Length > 0
+            ? Categories.SelectMany(c => c.Tools).Where(t => t.Matches(words)).ToList()
+            : _selectedCategory?.Tools ?? [];
+    }
+
+    #endregion
+
     #region Bağlanabilir özellikler
+
+    public bool IsHistogramVisible
+    {
+        get => _isHistogramVisible;
+        set => SetProperty(ref _isHistogramVisible, value);
+    }
 
     public BitmapSource? OriginalImage
     {
@@ -163,12 +251,8 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     /// <summary>İşlenmiş panel başlığındaki rozet: son işlem veya önizleme.</summary>
     public string? CurrentStateName => _preview is not null
-        ? $"Önizleme · {_preview.OperationName}"
+        ? $"Önizleme: {_preview.OperationName}"
         : _current?.OperationName;
-
-    public string LastOperationText => _lastOperationName ?? EmptyValue;
-
-    public string LastDurationText => _lastOperationDuration is { } d ? FormatDuration(d) : EmptyValue;
 
     /// <summary>İşlenmiş görüntü üzerine çizilen geometrik etkileşim önizlemesi (açık kartın fare seçimi).</summary>
     public CanvasOverlayScene? CanvasOverlay
@@ -200,12 +284,27 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     bool IToolHost.CanApply => CanProcess;
 
+    bool IToolHost.CanGenerate => !IsBusy && _stroke is null;
+
     Task IToolHost.ApplyAsync(ToolOperation operation) => ApplyOperationAsync(operation);
 
     void IToolHost.OnToolExpansionChanged(ToolViewModel tool)
     {
+        // Bölge (poligon) seçimi yalnızca bölge kullanan kart açıkken anlamlıdır: o kart kapanınca
+        // ya da bölge kullanmayan bir kart açılınca ekranda işaretli kalmasın.
+        bool usesRegion = tool.Parameters.OfType<RegionParameterViewModel>().Any();
+        if (tool.IsExpanded != usesRegion)
+        {
+            Roi.Clear();
+        }
+
         if (tool.IsExpanded)
         {
+            if (!_visibleTools.Contains(tool))
+            {
+                Categories.First(c => c.Tools.Contains(tool)).IsSelected = true;
+            }
+
             // Akordeon: aynı anda tek kart açık (kapanan kartların önizlemesi de iptal olur).
             foreach (var other in Categories.SelectMany(c => c.Tools))
             {
@@ -243,10 +342,11 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         if (tool.IsPreviewHidden && ReferenceEquals(tool, _previewTool))
         {
             CancelPreview();
-            StatusMessage = "Seçim için mevcut görüntü gösteriliyor; seçimden sonra önizleme geri gelir.";
         }
         RefreshCanvasOverlay();
     }
+
+    Rgb? IToolHost.PickColor(Rgb initial) => _dialogService.PickColor(initial);
 
     bool IToolHost.Confirm(string title, string message) => _dialogService.Confirm(title, message);
 
@@ -276,7 +376,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     async Task<LoadedImage?> IToolHost.LoadImageFileAsync(string title)
     {
-        if (IsBusy || _dialogService.ShowOpenFileDialog(title, _fileService.OpenFilter) is not { } path)
+        if (IsBusy || _dialogService.ShowOpenFileDialog(title, _fileService.OpenFilter, Path.GetDirectoryName(_filePath)) is not { } path)
         {
             return null;
         }
@@ -287,14 +387,13 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         try
         {
             var (image, elapsed) = await Task.Run(() => Measure(() => _fileService.Load(path)));
-            SetLastOperation($"{fileName} yükleme", elapsed);
-            StatusMessage = $"{fileName} yüklendi · {FormatSize(image)}";
+            StatusMessage = $"{fileName} yüklendi · {FormatSize(image)} · {FormatDuration(elapsed)}";
             return new LoadedImage(fileName, image);
         }
         catch (Exception ex)
         {
-            StatusMessage = "Görsel yüklenemedi.";
-            _dialogService.ShowError("Görsel yüklenemedi", $"\"{fileName}\" açılamadı.\n\n{ex.Message}");
+            StatusMessage = "Görüntü açılamadı.";
+            _dialogService.ShowError("Görüntü açılamadı", $"\"{fileName}\" açılamadı.\n\n{ex.Message}");
             return null;
         }
         finally
@@ -377,8 +476,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         try
         {
             var (result, elapsed) = await Task.Run(() => Measure(() => work(input)));
-            SetLastOperation(name, elapsed);
-            StatusMessage = $"{name} · {FormatSize(input)} · {FormatDuration(elapsed)} (görüntü değişmedi)";
+            StatusMessage = $"{name} hesaplandı · {FormatDuration(elapsed)}";
             return (result, elapsed, FormatSize(input));
         }
         catch (Exception ex)
@@ -413,8 +511,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         var before = _current;
         _history.Push(before);
         SetCurrent(new HistoryEntry(_strokeName, stroke.Result));
-        SetLastOperation(_strokeName, stroke.Elapsed);
-        StatusMessage = $"{_strokeName} uygulandı · {stroke.DabCount} fırça damgası · {FormatDuration(stroke.Elapsed)}";
+        StatusMessage = $"{_strokeName} uygulandı · {FormatDuration(stroke.Elapsed)}";
     }
 
     /// <summary>Fırçayı noktaya götürür ve yalnızca değişen dikdörtgeni ekrandaki bitmap'e yazar.</summary>
@@ -445,7 +542,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         _strokeBitmap.WritePixels(
             new System.Windows.Int32Rect(dirty.X, dirty.Y, dirty.Width, dirty.Height),
             result.Pixels, result.Stride, dirty.Y * result.Stride + dirty.X * ImageData.BytesPerPixel);
-        StatusMessage = $"Fırça: {stroke.DabCount} damga · {FormatDuration(stroke.Elapsed)} — bırakınca kaydedilir.";
+        StatusMessage = "Boyanıyor… Fareyi bırakınca kaydedilir.";
     }
 
     #endregion
@@ -454,7 +551,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
     private async Task LoadImageAsync()
     {
-        var path = _dialogService.ShowOpenFileDialog("Görsel Yükle", _fileService.OpenFilter);
+        var path = _dialogService.ShowOpenFileDialog("Görüntü Aç", _fileService.OpenFilter);
         if (path is not null)
         {
             await LoadImageFromPathAsync(path);
@@ -486,15 +583,14 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             OriginalImage = BitmapConverter.ToBitmapSource(data);
             Histogram.SetOriginalImage(data);
             SetCurrent(new HistoryEntry(OriginalStateName, data));
-            SetLastOperation("Görsel yükleme", elapsed);
 
-            StatusMessage = $"{fileName} yüklendi.";
+            StatusMessage = $"{fileName} yüklendi · {FormatDuration(elapsed)}";
             OnPropertiesChanged(nameof(HasImage), nameof(WindowTitle), nameof(FileName), nameof(OriginalSizeText));
         }
         catch (Exception ex)
         {
-            StatusMessage = "Görsel yüklenemedi.";
-            _dialogService.ShowError("Görsel yüklenemedi", $"\"{fileName}\" açılamadı.\n\n{ex.Message}");
+            StatusMessage = "Görüntü açılamadı.";
+            _dialogService.ShowError("Görüntü açılamadı", $"\"{fileName}\" açılamadı.\n\n{ex.Message}");
         }
         finally
         {
@@ -510,7 +606,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         }
 
         var baseName = _filePath is null ? "goruntu" : Path.GetFileNameWithoutExtension(_filePath);
-        var path = _dialogService.ShowSaveFileDialog("Görseli Kaydet", _fileService.SaveFilter, $"{baseName}_islenmis.png");
+        var path = _dialogService.ShowSaveFileDialog("Görüntüyü Kaydet", _fileService.SaveFilter, $"{baseName}_islenmis.png");
         if (path is null)
         {
             return;
@@ -526,12 +622,12 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
             await Task.Run(() => _fileService.Save(image, path));
             StatusMessage = _preview is null
                 ? $"Kaydedildi: {path}"
-                : $"Kaydedildi (önizleme hariç — önizlemeyi kaydetmek için önce 'Uygula'): {path}";
+                : $"Kaydedildi. Ekrandaki önizleme uygulanmadığı için dosyaya girmedi: {path}";
         }
         catch (Exception ex)
         {
-            StatusMessage = "Görsel kaydedilemedi.";
-            _dialogService.ShowError("Görsel kaydedilemedi", ex.Message);
+            StatusMessage = "Görüntü kaydedilemedi.";
+            _dialogService.ShowError("Görüntü kaydedilemedi", ex.Message);
         }
         finally
         {
@@ -550,7 +646,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     private async Task ApplyOperationAsync(ToolOperation operation)
     {
         var (historyName, apply, showResult) = operation;
-        if (_current is null || IsBusy)
+        if (IsBusy || (_current is null && !operation.WorksWithoutImage))
         {
             return;
         }
@@ -558,7 +654,9 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         // Yarıda kalan önizleme hesaplarını geçersiz kıl; ekrandaki önizleme sonuç gelene kadar kalır.
         InvalidatePreviewJobs();
 
-        var input = _current.Image;
+        // Görüntü yokken (matristen üretme) algoritma 1×1 yer tutucu girdiyle çağrılır; girdiyi kullanmaz.
+        bool generating = _current is null;
+        var input = _current?.Image ?? new ImageData(1, 1, new byte[ImageData.BytesPerPixel]);
         IsBusy = true;
         StatusMessage = $"{historyName} uygulanıyor…";
 
@@ -566,9 +664,26 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         {
             var (output, elapsed) = await Task.Run(() => Measure(() => apply(input)));
 
-            _history.Push(_current);
+            if (generating)
+            {
+                // Üretilen görüntü yeni "orijinal" olur.
+                _originalData = output;
+                _filePath = null;
+                _history.Clear();
+                _currentSize = null;
+                Roi.Clear();
+                Inspector.Clear();
+                OriginalImage = BitmapConverter.ToBitmapSource(output);
+                Histogram.SetOriginalImage(output);
+                SetCurrent(new HistoryEntry(OriginalStateName, output));
+                OnPropertiesChanged(nameof(HasImage), nameof(WindowTitle), nameof(FileName), nameof(OriginalSizeText));
+                showResult?.Invoke(FormatDuration(elapsed));
+                StatusMessage = $"{historyName} oluşturuldu · {FormatSize(output)} · {FormatDuration(elapsed)}";
+                return;
+            }
+
+            _history.Push(_current!);
             SetCurrent(new HistoryEntry(historyName, output));
-            SetLastOperation(historyName, elapsed);
             showResult?.Invoke(FormatDuration(elapsed));
             StatusMessage = input.Width == output.Width && input.Height == output.Height
                 ? $"{historyName} uygulandı · {FormatDuration(elapsed)}"
@@ -628,7 +743,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
                 _preview = new HistoryEntry(name, output);
                 ShowDisplayedImage();
                 showResult?.Invoke(FormatDuration(elapsed));
-                StatusMessage = $"Önizleme: {name} · {FormatDuration(elapsed)} — kalıcı yapmak için 'Uygula'.";
+                StatusMessage = $"Önizleme · {FormatDuration(elapsed)}. Kalıcı olması için karttaki renkli butona basın.";
             }
             catch (Exception ex) when (epoch == _previewEpoch)
             {
@@ -666,7 +781,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
 
         _history.Push(_current);
         SetCurrent(new HistoryEntry(OriginalStateName, _originalData));
-        SetLastOperation("Sıfırlama", null);
         StatusMessage = "Orijinal görüntüye dönüldü.";
     }
 
@@ -741,13 +855,6 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         IsCanvasPicking = tool?.IsPicking == true && image is not null;
     }
 
-    private void SetLastOperation(string name, TimeSpan? duration)
-    {
-        _lastOperationName = name;
-        _lastOperationDuration = duration;
-        OnPropertiesChanged(nameof(LastOperationText), nameof(LastDurationText));
-    }
-
     #endregion
 
     #region Piksel müfettişi, poligon çizimi, histogram etkileşimi
@@ -804,13 +911,13 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
                 break;
             case ImagePointerAction.LeftDown:
                 Roi.AddVertex(x, y);
-                StatusMessage = "Köşe eklendi. Kapatmak için sağ tık veya çift tık; iptal için Esc.";
+                StatusMessage = "Köşe eklendi. Bitirmek için sağ tıklayın veya çift tıklayın, vazgeçmek için Esc.";
                 break;
             case ImagePointerAction.RightDown:
             case ImagePointerAction.DoubleClick:
                 if (!Roi.TryClose())
                 {
-                    StatusMessage = "Poligonu kapatmak için en az 3 köşe gerekli.";
+                    StatusMessage = "Bölgeyi tamamlamak için en az 3 köşe gerekli.";
                 }
                 break;
         }
@@ -821,7 +928,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         if (Roi.IsDrawing)
         {
             Roi.Clear();
-            StatusMessage = "Poligon çizimi iptal edildi.";
+            StatusMessage = "Bölge çizimi iptal edildi.";
         }
         else if (ExpandedTool?.CanvasInteraction is { } pick && pick.Cancel())
         {
@@ -832,8 +939,8 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
     private void OnRoiRegionChanged(object? sender, EventArgs e)
     {
         StatusMessage = Roi.Region is { } region
-            ? $"Poligon seçildi · {region.Vertices.Count} köşe. Ayarları yapıp 'Bölgeye Uygula'ya basın."
-            : "Poligon seçimi temizlendi.";
+            ? $"Bölge seçildi ({region.Vertices.Count} köşe)."
+            : "Bölge seçimi temizlendi.";
     }
 
     private void OnHistogramPicked(object? sender, HistogramPick pick)
@@ -845,7 +952,7 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         }
         else
         {
-            StatusMessage = "Histogramdan sınır seçmek için Kontrast Germe veya Aralık Eşikleme kartını açın.";
+            StatusMessage = "Histogramdan sınır seçmek için Işık menüsündeki Kontrast Germe kartını açın.";
         }
     }
 
@@ -854,8 +961,8 @@ public sealed class MainViewModel : ViewModelBase, IToolHost
         var tool = ExpandedTool;
         Histogram.Markers = tool?.GetHistogramMarkers() ?? Array.Empty<HistogramMarker>();
         Histogram.HintText = tool is { HasHistogramRanges: true }
-            ? $"{tool.Name}: grafiğe sol tık → alt sınır, sağ tık → üst sınır"
-            : DefaultHistogramHint;
+            ? "Sol tık: alt sınır · Sağ tık: üst sınır"
+            : string.Empty;
     }
 
     #endregion

@@ -14,6 +14,20 @@ public abstract record OperationParameter(string Key, string Label)
     /// (ör. bulanıklaştırma filtresi hem "Bulanıklaştırma" hem "Poligon" kartında aynı seçimdir).
     /// </summary>
     public bool IsShared { get; init; }
+
+    /// <summary>
+    /// Parametrenin gösterileceği sekme (<see cref="ImageTool.Tabs"/> içinden). null ise sekmelerin üstünde,
+    /// her zaman görünür. Sekmesiz kartlarda kullanılmaz.
+    /// </summary>
+    public string? Tab { get; init; }
+
+    /// <summary>
+    /// false ise değer algoritmaya iletilir ama bu kartta gösterilmez (ör. başka bir karttan ayarlanan ortak filtre).
+    /// </summary>
+    public bool IsDisplayed { get; init; } = true;
+
+    /// <summary>true ise kartın varsayılan olarak kapalı "Gelişmiş ayarlar" bölümünde gösterilir.</summary>
+    public bool IsAdvanced { get; init; }
 }
 
 /// <summary>Slider ile seçilen tamsayı parametre; isteğe bağlı hızlı seçim (preset) değerleri vardır.</summary>
@@ -56,24 +70,25 @@ public sealed record ChoiceParameter(
     public int Columns { get; init; }
 }
 
-public sealed record ChoiceOption(string Label, object Value);
+public sealed record ChoiceOption(string Label, object Value, string? ToolTip = null);
 
 /// <summary>
 /// Görüntü üzerinde çizilen poligon seçimi (ROI). Değeri <see cref="Models.PolygonRegion"/>'dır;
 /// seçim yapılmadıkça aracın aksiyonları devre dışıdır.
 /// </summary>
-public sealed record RegionParameter(string Key, string Label) : OperationParameter(Key, Label);
+public sealed record RegionParameter(string Key, string Label) : OperationParameter(Key, Label)
+{
+    /// <summary>true ise seçim yapılmadan da aracın aksiyonları çalışır.</summary>
+    public bool IsOptional { get; init; }
+}
 
 /// <summary>
 /// Değer taşımayan, yalnızca bilgi gösteren satır: başlık ve isteğe bağlı olarak diğer parametrelere göre
-/// hesaplanan metin (ör. seçili filtrenin çekirdek matrisi).
+/// hesaplanan metin (ör. kullanım ipucu).
 /// </summary>
 public sealed record InfoParameter(string Key, string Label) : OperationParameter(Key, Label)
 {
     public Func<OperationArguments, string?>? Text { get; init; }
-
-    /// <summary>Metin eş aralıklı yazı tipiyle, kaydırılabilir kutuda gösterilir (matrisler için).</summary>
-    public bool Monospace { get; init; }
 }
 
 /// <summary>
@@ -149,6 +164,23 @@ public sealed record ColorPickParameter(string Key, string Label) : OperationPar
     public string Hint { get; init; } = string.Empty;
 }
 
+/// <summary>Renk paletinden seçilen renk (ör. filigran rengi). Değeri <see cref="Rgb"/>'dir.</summary>
+public sealed record ColorParameter(string Key, string Label, Rgb Default) : OperationParameter(Key, Label);
+
+public readonly record struct Rgb(byte R, byte G, byte B);
+
+/// <summary>
+/// Görüntüye tıklanarak yerleştirilen renkli noktalar (siyah-beyaz fotoğraf renklendirme). Değeri
+/// <see cref="ColorHint"/> dizisidir; en az bir nokta konmadıkça aracın aksiyonları devre dışıdır.
+/// </summary>
+public sealed record ColorHintsParameter(string Key, string Label) : OperationParameter(Key, Label)
+{
+    public string Hint { get; init; } = string.Empty;
+
+    /// <summary>Tek tıkla seçilebilen hazır renkler.</summary>
+    public IReadOnlyList<(string Name, Rgb Color)> Swatches { get; init; } = [];
+}
+
 /// <param name="Position">Tıklanan nokta (görüntü piksel koordinatı).</param>
 public sealed record PickedColor(byte R, byte G, byte B, Models.PointD Position);
 
@@ -216,6 +248,12 @@ public enum CanvasPickMode
 
     /// <summary>Tıkla: döndürme merkezi (+ işareti). Sürükle: merkez etrafında açı değiştirme.</summary>
     Center,
+
+    /// <summary>Görüntünün bir kenarını sürükle: karşı kenar sabit kalacak biçimde eğme.</summary>
+    ShearEdges,
+
+    /// <summary>Köşeden sürükle: orantılı, kenardan sürükle: tek eksende ölçekleme.</summary>
+    ScaleHandles,
 }
 
 /// <summary>
@@ -238,6 +276,15 @@ public sealed record CanvasPickParameter(string Key, string Label, CanvasPickMod
     /// (ör. taşıma vektörü → dx, dy sürgüleri).
     /// </summary>
     public Func<CanvasPick, IReadOnlyDictionary<string, object>>? WriteBack { get; init; }
+
+    /// <summary>
+    /// <see cref="CanvasPickMode.ShearEdges"/> / <see cref="CanvasPickMode.ScaleHandles"/>: fare bırakılınca yatay ve
+    /// dikey çarpandan diğer parametrelere yazılacak değerler; ardından aracın ilk aksiyonu uygulanır.
+    /// </summary>
+    public Func<double, double, IReadOnlyDictionary<string, object>>? FactorWriteBack { get; init; }
+
+    /// <summary>Sürükleyip bırakma uygulandıktan sonra parametrelere yazılacak değerler (ör. eğme sıfırlanır).</summary>
+    public IReadOnlyDictionary<string, object>? ResetAfterDrag { get; init; }
 
     /// <summary><see cref="CanvasPickMode.Center"/> modunda sürüklemeyle değiştirilecek açı parametresinin anahtarı.</summary>
     public string? DragAngleKey { get; init; }
@@ -272,7 +319,7 @@ public sealed record PointSetParameter(string Key, string Label, IReadOnlyList<s
 
     public string ClearLabel { get; init; } = "Noktaları Temizle";
 
-    /// <summary>Noktalar tamamlandığında kartta gösterilecek bilgi (ör. hesaplanan homografi matrisi).</summary>
+    /// <summary>Noktalar tamamlandığında kartta gösterilecek bilgi (ör. hedef dikdörtgenin boyutu).</summary>
     public Func<IReadOnlyList<Models.PointD>, OperationArguments, string?>? Details { get; init; }
 
     /// <summary>Noktalar tamamlandığında ilk dörtgenin ortasına çizilecek etiket (ör. "→ 320 × 450 px").</summary>

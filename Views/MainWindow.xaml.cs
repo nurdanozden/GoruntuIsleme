@@ -4,14 +4,44 @@ using GoruntuIsleme.ViewModels;
 namespace GoruntuIsleme.Views;
 
 /// <summary>
-/// Code-behind yalnızca saf görünüm olaylarını (sürükle-bırak) ViewModel'e iletir; iş mantığı içermez.
+/// Code-behind yalnızca görünüme ait işleri (sürükle-bırak, panel gizleme) yapar; iş mantığı içermez.
 /// </summary>
 public partial class MainWindow : Window
 {
+    private GridLength _histogramHeight = new(216);
+
     public MainWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) =>
+        {
+            if (ViewModel is { } viewModel)
+            {
+                viewModel.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(MainViewModel.IsHistogramVisible))
+                    {
+                        ShowHistogram(viewModel.IsHistogramVisible);
+                    }
+                };
+            }
+        };
     }
+
+    /// <summary>Histogram gizlenince satırı da kapanır; yeniden açılınca kullanıcının ayarladığı yükseklik geri gelir.</summary>
+    private void ShowHistogram(bool visible)
+    {
+        if (!visible)
+        {
+            _histogramHeight = HistogramRow.Height;
+        }
+        HistogramRow.MinHeight = visible ? 140 : 0;
+        HistogramRow.Height = visible ? _histogramHeight : new GridLength(0);
+        HistogramPanel.Visibility = HistogramSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Örnek seçilince menü kapanır (komut butonun kendisindedir).</summary>
+    private void OnSampleChosen(object sender, RoutedEventArgs e) => SamplesPopup.IsOpen = false;
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
 

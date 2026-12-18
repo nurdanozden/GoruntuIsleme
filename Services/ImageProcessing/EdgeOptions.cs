@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
@@ -9,10 +8,19 @@ public enum EdgeMethod
 {
     Sobel,
     Prewitt,
+
+    /// <summary>2×2 çapraz farklar.</summary>
+    Roberts,
     Canny,
 
     /// <summary>|Orijinal − bulanık| farkı (Mean veya Gauss).</summary>
     BlurDifference,
+
+    /// <summary>Netleştirilmiş görüntü (4 komşulu matris: merkez 11/3, komşular −2/3) ile orijinalin farkı.</summary>
+    SharpenDifference,
+
+    /// <summary>Orijinal − aşındırılmış (3×3 komşuluk en küçüğü).</summary>
+    ErosionDifference,
 }
 
 /// <summary>Kenar görüntüsünün renkleri.</summary>
@@ -49,7 +57,7 @@ public enum BlurBase
 }
 
 /// <summary>Klasik kenar bulma ayarları.</summary>
-/// <param name="Threshold">Sobel / Prewitt / bulanık farkı için eşik (0–255).</param>
+/// <param name="Threshold">Canny dışındaki yöntemlerin eşiği (0–255).</param>
 /// <param name="KeepStrength">true: kenar pikselleri gradyan büyüklüğüyle orantılı parlaklıkta; false: ikili.</param>
 public sealed record EdgeOptions(EdgeMethod Method, int Threshold, EdgeColor Color = EdgeColor.WhiteOnBlack, bool KeepStrength = false)
 {
@@ -63,8 +71,11 @@ public sealed record EdgeOptions(EdgeMethod Method, int Threshold, EdgeColor Col
     {
         EdgeMethod.Sobel => "Sobel",
         EdgeMethod.Prewitt => "Prewitt",
+        EdgeMethod.Roberts => "Roberts Cross",
         EdgeMethod.Canny => "Canny",
-        _ => $"Bulanık farkı ({(BlurBase == BlurBase.Mean ? "Mean" : "Gauss")} {BlurKernel}×{BlurKernel})",
+        EdgeMethod.SharpenDifference => "Netleştirme farkı",
+        EdgeMethod.ErosionDifference => "Aşındırma farkı",
+        _ => $"Bulanık farkı ({(BlurBase == BlurBase.Mean ? "Ortalama" : "Gauss")} {BlurKernel}×{BlurKernel})",
     };
 
     public override string ToString() => Method == EdgeMethod.Canny
@@ -110,7 +121,7 @@ public sealed record SolidColorFilter(byte R, byte G, byte B) : LocalFilter
     }
 }
 
-/// <summary>Kenar ve pusula çekirdekleri, açı renkleri ve kartlarda gösterilecek açıklamalar.</summary>
+/// <summary>Kenar ve pusula çekirdekleri, açı renkleri.</summary>
 public static class EdgeKernels
 {
     // Satır satır 3×3 çekirdekler. y ekseni YUKARI kabul edilir: Gy, yukarı doğru parlaklık artınca pozitiftir;
@@ -196,73 +207,6 @@ public static class EdgeKernels
         return ((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
     }
 
-    // =====================================================================
-    // Kart açıklamaları
-    // =====================================================================
-
-    public static string Describe(EdgeOptions o)
-    {
-        var sb = new StringBuilder();
-        switch (o.Method)
-        {
-            case EdgeMethod.Sobel:
-            case EdgeMethod.Prewitt:
-                bool sobel = o.Method == EdgeMethod.Sobel;
-                AppendSideBySide(sb, [("Gx", sobel ? SobelX : PrewittX), ("Gy", sobel ? SobelY : PrewittY)]);
-                sb.AppendLine($"|G| = √(Gx² + Gy²) / {(sobel ? 4 : 3)}");
-                sb.Append($"kenar: |G| ≥ {o.Threshold}");
-                break;
-
-            case EdgeMethod.Canny:
-                int n = CannyKernelSize(o.CannySigma);
-                sb.AppendLine($"1) Gauss yumuşatma σ {o.CannySigma.ToString("0.0#", CultureInfo.CurrentCulture)} ({n}×{n})");
-                sb.AppendLine("2) Sobel: |G| ve θ = atan2(Gy, Gx)");
-                sb.AppendLine("3) Non-maximum suppression");
-                sb.AppendLine("   (θ yönündeki 2 komşudan büyük değilse 0)");
-                sb.Append($"4) Histerezis: ≥ {o.CannyHigh} güçlü, ≥ {o.CannyLow} zayıf;\n   zayıf, güçlüye bağlıysa kenar");
-                break;
-
-            default:
-                string blur = o.BlurBase == BlurBase.Mean
-                    ? $"MeanBlur {o.BlurKernel}×{o.BlurKernel}"
-                    : $"GaussBlur {o.BlurKernel}×{o.BlurKernel} (σ {SharpeningKernels.BlurSigma(o.BlurKernel).ToString("0.0", CultureInfo.CurrentCulture)})";
-                sb.AppendLine($"d = |f − {blur}|");
-                sb.Append($"kenar: d ≥ {o.Threshold}");
-                break;
-        }
-        return sb.ToString();
-    }
-
-    public static string Describe(CompassSet set)
-    {
-        var kernels = Compass(set);
-        var sb = new StringBuilder();
-        for (int row = 0; row < 2; row++)
-        {
-            var items = Enumerable.Range(row * 4, 4)
-                .Select(k => ($"{k * 45}° {DirectionNames[k]}", kernels[k]))
-                .ToArray();
-            AppendSideBySide(sb, items);
-            if (row == 0) sb.AppendLine();
-        }
-        sb.Append($"GM = max |G₀ … G₇| / {CompassNorm(set):0}");
-        return sb.ToString();
-    }
-
     /// <summary>Canny'nin Gauss çekirdek boyutu: 2·⌈3σ⌉ + 1 (en fazla 31).</summary>
     public static int CannyKernelSize(double sigma) => Math.Min(31, 2 * (int)Math.Ceiling(3 * sigma) + 1);
-
-    private static void AppendSideBySide(StringBuilder sb, (string Title, int[] Kernel)[] items)
-    {
-        // Her matris 8 karakter ("-3 -3  5"), matrisler "│" ile ayrılır: 4 matris dar panele sığar.
-        const string gap = "│";
-        const int width = 8;
-        sb.AppendLine(string.Join(" ", items.Select(i => i.Title.PadRight(width))).TrimEnd());
-        for (int r = 0; r < 3; r++)
-        {
-            var parts = items.Select(i => string.Join(' ',
-                Enumerable.Range(0, 3).Select(c => i.Kernel[r * 3 + c].ToString(CultureInfo.InvariantCulture).PadLeft(2))));
-            sb.AppendLine(string.Join(gap, parts));
-        }
-    }
 }

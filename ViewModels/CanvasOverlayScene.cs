@@ -23,6 +23,9 @@ public enum OverlayTone
 /// <summary>Tıklanan nokta: beyaz daire ve isteğe bağlı etiket (ör. "1", "A").</summary>
 public sealed record OverlayMarker(PointD Position, string? Label = null, OverlayTone Tone = OverlayTone.Accent) : OverlayShape;
 
+/// <summary>Beyaz çerçeveli renk noktası (renklendirme).</summary>
+public sealed record OverlaySwatch(PointD Position, byte R, byte G, byte B) : OverlayShape;
+
 /// <summary>"+" işareti (döndürme merkezi). Soluk: varsayılan merkez.</summary>
 public sealed record OverlayCross(PointD Position, bool Faint = false) : OverlayShape;
 

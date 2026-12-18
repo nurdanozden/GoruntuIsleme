@@ -9,7 +9,7 @@ namespace GoruntuIsleme.ViewModels.Tools;
 
 /// <summary>
 /// Görüntü üzerinde fareyle yapılan geometrik seçim (taşıma vektörü, aynalama ekseni, kırpma dikdörtgeni,
-/// döndürme merkezi). "Fareyle seç" düğmesi açıkken işlenmiş paneldeki fare olaylarını yorumlar ve
+/// döndürme merkezi, eğme ve ölçekleme tutamaçları). "Fareyle seç" düğmesi açıkken işlenmiş paneldeki fare olaylarını yorumlar ve
 /// ekranda gösterilecek önizlemeyi (<see cref="CanvasOverlayScene"/>) üretir.
 /// </summary>
 /// <remarks>
@@ -33,6 +33,8 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
     private PointD _downPoint;
     private double _dragAngle;
     private double _lastScreenAngle;
+    private (int X, int Y) _handle;    // tutulan kenar / köşe: −1 sol-üst, +1 sağ-alt
+    private (double X, double Y) _factors;
 
     public CanvasPickParameterViewModel(CanvasPickParameter definition) : base(definition)
     {
@@ -45,6 +47,14 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
     public string ArmLabel => _definition.ArmLabel;
     public string ClearLabel => Mode == CanvasPickMode.Center ? "Ortaya Al" : "Temizle";
     public ICommand ClearCommand { get; }
+
+    /// <summary>Kenar / köşe tutamaçlarıyla sürükleme: seçim saklanmaz, fare bırakılınca doğrudan uygulanır.</summary>
+    public bool UsesHandles => Mode is CanvasPickMode.ShearEdges or CanvasPickMode.ScaleHandles;
+
+    public bool HasClear => !UsesHandles;
+
+    /// <summary>Tutamaçlar mevcut görüntüye aittir; önizleme görünürken konumları tutmazdı.</summary>
+    public bool HidesPreviewWhileArmed => UsesHandles;
 
     /// <summary>Tamamlanmış seçim (yoksa null).</summary>
     public CanvasPick? Pick => _pick;
@@ -77,15 +87,15 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
     public string StatusText => Mode switch
     {
         CanvasPickMode.Vector => _first is { } f
-            ? _current is { } c ? $"Δ ({Fmt(c.X - f.X)}, {Fmt(c.Y - f.Y)})" : "2. noktaya tıklayın"
-            : _pick is { } p ? $"Δ ({Fmt(p.End.X - p.Start.X)}, {Fmt(p.End.Y - p.Start.Y)})" : "Seçim yok",
+            ? _current is null ? "2. noktaya tıklayın" : ""
+            : "",
         CanvasPickMode.Axis => _first is not null
             ? "B noktasına tıklayın"
-            : _pick is { } p ? $"θ = {AxisAngle(p.Start, p.End):0.#}°" : "Eksen yok",
+            : _pick is null ? "" : "Eksen seçildi",
         CanvasPickMode.Rectangle => _first is { } f && (_current ?? _hover) is { } b
             ? RectText(new CanvasPick(f, b))
-            : _pick is { } p ? RectText(p) : "Seçim yok",
-        CanvasPickMode.Center => _pick is { } p ? $"({Fmt(p.Center.X)}, {Fmt(p.Center.Y)})" : "Görüntü ortası",
+            : _pick is { } p ? RectText(p) : "",
+        CanvasPickMode.Center => _pick is { } p ? $"merkez ({Fmt(p.Center.X)}, {Fmt(p.Center.Y)})" : "",
         _ => string.Empty,
     };
 
@@ -97,6 +107,9 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
 
     /// <summary>İki noktalı seçim kullanıcı tarafından tamamlandı.</summary>
     public event EventHandler? Completed;
+
+    /// <summary>Tutamaç sürüklemesi bitti: yatay ve dikey çarpan.</summary>
+    public event EventHandler<(double X, double Y)>? FactorsDragged;
 
     /// <summary>
     /// İşlenmiş paneldeki fare olayını yorumlar. Seçim modu kapalıysa false döner (olay işlenmedi).
@@ -123,7 +136,12 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     break;
                 }
 
-                if (Mode == CanvasPickMode.Center)
+                if (UsesHandles)
+                {
+                    _current = raw;
+                    _factors = DragFactors(raw, width, height);
+                }
+                else if (Mode == CanvasPickMode.Center)
                 {
                     DragRotate(raw, width, height, threshold);
                 }
@@ -144,7 +162,17 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
 
             case ImagePointerAction.LeftDown:
             case ImagePointerAction.DoubleClick:
-                if (Mode == CanvasPickMode.Center)
+                if (UsesHandles)
+                {
+                    if (FindHandle(raw, width, height, Math.Max(info.Scale, 1e-3)) is { } handle)
+                    {
+                        _handle = handle;
+                        _factors = DragFactors(raw, width, height, raw);
+                        _downPoint = raw;
+                        _isDragging = true;
+                    }
+                }
+                else if (Mode == CanvasPickMode.Center)
                 {
                     BeginRotateDrag(raw, width, height, args);
                 }
@@ -173,7 +201,17 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                 }
 
                 _isDragging = false;
-                if (Mode == CanvasPickMode.Center)
+                if (UsesHandles)
+                {
+                    bool moved = Distance(raw, _downPoint) > threshold;
+                    var factors = DragFactors(raw, width, height);
+                    ResetGesture();
+                    if (moved)
+                    {
+                        FactorsDragged?.Invoke(this, factors);
+                    }
+                }
+                else if (Mode == CanvasPickMode.Center)
                 {
                     if (!_isRotating)
                     {
@@ -255,7 +293,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     {
                         shapes.Add(new OverlaySegment(f, c, OverlayLineStyle.Arrow));
                         shapes.Add(new OverlayMarker(c, "2"));
-                        shapes.Add(new OverlayLabel(c, $"Δ ({Fmt(c.X - f.X)}, {Fmt(c.Y - f.Y)})"));
+                        shapes.Add(new OverlayLabel(c, $"{Fmt(c.X - f.X)}, {Fmt(c.Y - f.Y)} px"));
                     }
                     else if (_hover is { } hover)
                     {
@@ -268,7 +306,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     shapes.Add(new OverlaySegment(p.Start, p.End, OverlayLineStyle.Arrow));
                     shapes.Add(new OverlayMarker(p.Start, "1"));
                     shapes.Add(new OverlayMarker(p.End, "2"));
-                    shapes.Add(new OverlayLabel(p.End, $"Δ ({Fmt(p.End.X - p.Start.X)}, {Fmt(p.End.Y - p.Start.Y)})"));
+                    shapes.Add(new OverlayLabel(p.End, $"{Fmt(p.End.X - p.Start.X)}, {Fmt(p.End.Y - p.Start.Y)} px"));
                 }
                 break;
 
@@ -290,7 +328,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
                     shapes.Add(new OverlayInfiniteLine(p.Start, p.End));
                     shapes.Add(new OverlayMarker(p.Start, "A"));
                     shapes.Add(new OverlayMarker(p.End, "B"));
-                    shapes.Add(new OverlayLabel(p.End, $"θ = {AxisAngle(p.Start, p.End):0.#}°"));
                 }
                 break;
 
@@ -317,12 +354,18 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
             case CanvasPickMode.Center:
                 var center = CenterOf(width, height);
                 double angle = _definition.DragAngleKey is { } key ? args.GetDouble(key) : 0;
-                if (Math.Abs(angle) > 1e-6)
+                // Dönen çerçeve ve açı etiketi yalnızca sürüklerken görünür; aksi halde sürgüde kalan eski açı
+                // (ör. 90°) görüntünün dışına taşan anlamsız bir kutu çizerdi.
+                if (_isRotating && Math.Abs(angle) > 1e-6)
                 {
                     shapes.Add(new OverlayPolygon(GeometryMath.RotatedFrame(width, height, center, angle)));
-                    shapes.Add(new OverlayLabel(center, $"θ = {angle.ToString("0.#", CultureInfo.CurrentCulture)}°"));
+                    shapes.Add(new OverlayLabel(center, $"{angle.ToString("0.#", CultureInfo.CurrentCulture)}°"));
                 }
                 shapes.Add(new OverlayCross(center, Faint: _pick is null));
+                break;
+
+            case CanvasPickMode.ShearEdges or CanvasPickMode.ScaleHandles when _isArmed:
+                AddHandleShapes(shapes, width, height);
                 break;
         }
 
@@ -404,6 +447,86 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
         WriteBackRequested?.Invoke(this, new Dictionary<string, object> { [key] = _dragAngle });
     }
 
+    // =====================================================================
+    // Kenar / köşe tutamaçları (eğme ve ölçekleme)
+    // =====================================================================
+
+    /// <summary>Tutulan kenar (eğmede en yakını) veya köşe / kenar (ölçeklemede yakınındaysa); yoksa null.</summary>
+    private (int X, int Y)? FindHandle(PointD p, int width, int height, double scale)
+    {
+        double left = p.X, right = width - p.X, top = p.Y, bottom = height - p.Y;
+        if (Mode == CanvasPickMode.ShearEdges)
+        {
+            // Kenara uzaklık, görüntünün o yöndeki boyutuna göre karşılaştırılır: ince uzun görüntüde de seçilebilir.
+            var edges = new[] { (left / width, (-1, 0)), (right / width, (1, 0)), (top / height, (0, -1)), (bottom / height, (0, 1)) };
+            return edges.MinBy(e => Math.Abs(e.Item1)).Item2;
+        }
+
+        const double GripDip = 16;
+        double grip = GripDip * scale;
+        int x = Math.Abs(left) <= grip ? -1 : Math.Abs(right) <= grip ? 1 : 0;
+        int y = Math.Abs(top) <= grip ? -1 : Math.Abs(bottom) <= grip ? 1 : 0;
+        return x == 0 && y == 0 ? null : (x, y);
+    }
+
+    private (double X, double Y) DragFactors(PointD p, int width, int height, PointD? start = null)
+    {
+        var from = start ?? _downPoint;
+        double dx = p.X - from.X, dy = p.Y - from.Y;
+        if (Mode == CanvasPickMode.ShearEdges)
+        {
+            // Karşı kenar sabittir: alt kenar dx kadar kayarsa eğme oranı dx / yükseklik olur.
+            return (Math.Clamp(_handle.Y * dx / height, -2, 2), Math.Clamp(_handle.X * dy / width, -2, 2));
+        }
+
+        double x, y;
+        if (_handle is { X: not 0, Y: not 0 })
+        {
+            // Köşe: imlecin köşegen üzerindeki izdüşümü, en-boy oranı korunur.
+            x = y = 1 + (_handle.X * dx * width + _handle.Y * dy * height) / ((double)width * width + (double)height * height);
+        }
+        else
+        {
+            x = 1 + _handle.X * dx / width;
+            y = 1 + _handle.Y * dy / height;
+        }
+        return (Math.Clamp(x, 0.1, 4), Math.Clamp(y, 0.1, 4));
+    }
+
+    private void AddHandleShapes(List<OverlayShape> shapes, int width, int height)
+    {
+        bool shear = Mode == CanvasPickMode.ShearEdges;
+        if (!_isDragging || _current is null)
+        {
+            shapes.Add(new OverlayRect(new PointD(0, 0), new PointD(width, height)));
+            foreach (int x in new[] { -1, 0, 1 })
+            {
+                foreach (int y in new[] { -1, 0, 1 })
+                {
+                    if ((x == 0) != (y == 0) || (!shear && x != 0 && y != 0))
+                    {
+                        shapes.Add(new OverlayMarker(new PointD((x + 1) * width / 2.0, (y + 1) * height / 2.0)));
+                    }
+                }
+            }
+            return;
+        }
+
+        if (shear)
+        {
+            // Sabit kalan kenarın koordinatı çıkarılır; böylece önizleme, tutulan kenarın imleci izlemesiyle aynıdır.
+            double x0 = _handle.X < 0 ? width : 0, y0 = _handle.Y < 0 ? height : 0;
+            PointD Map(double x, double y) => new(x + _factors.X * (y - y0), y + _factors.Y * (x - x0));
+            shapes.Add(new OverlayPolygon([Map(0, 0), Map(width, 0), Map(width, height), Map(0, height)]));
+            return;
+        }
+
+        double w = width * _factors.X, h = height * _factors.Y;
+        double left = _handle.X < 0 ? width - w : 0, top = _handle.Y < 0 ? height - h : 0;
+        shapes.Add(new OverlayRect(new PointD(left, top), new PointD(left + w, top + h)));
+        shapes.Add(new OverlayLabel(new PointD(left + w / 2, top + h / 2), $"{Fmt(w)} × {Fmt(h)} px"));
+    }
+
     private void RequestWriteBack(CanvasPick pick)
     {
         if (_definition.WriteBack is { } writeBack)
@@ -437,8 +560,6 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
     private PointD CenterOf(int width, int height) => _pick?.Center ?? new PointD(width / 2.0, height / 2.0);
 
     private static double Distance(PointD a, PointD b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-
-    private static double AxisAngle(PointD a, PointD b) => Math.Atan2(b.Y - a.Y, b.X - a.X) * 180.0 / Math.PI;
 
     private static PointD BottomRight(PointD a, PointD b) => new(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
 

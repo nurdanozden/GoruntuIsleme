@@ -11,6 +11,12 @@ public enum BitwiseOperator
 
     /// <summary>P1 ^ P2: aynı olan bitler 0, farklı olanlar 1; maskenin beyaz yerinde negatif verir.</summary>
     Xor,
+
+    /// <summary>~(P1 &amp; P2).</summary>
+    Nand,
+
+    /// <summary>~(P1 | P2).</summary>
+    Nor,
 }
 
 public enum MaskShape

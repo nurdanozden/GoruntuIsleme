@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using GoruntuIsleme.Models;
 
 namespace GoruntuIsleme.Services.ImageProcessing;
@@ -178,18 +176,6 @@ public readonly record struct Homography(
     {
         double w = H31 * p.X + H32 * p.Y + H33;
         return new PointD((H11 * p.X + H12 * p.Y + H13) / w, (H21 * p.X + H22 * p.Y + H23) / w);
-    }
-
-    /// <summary>Matrisin hizalı, üç satırlık metin gösterimi.</summary>
-    public string ToMatrixString()
-    {
-        static string F(double v) => (Math.Abs(v) < 0.01 && v != 0 ? v.ToString("0.000E+0", CultureInfo.CurrentCulture)
-                                                                   : v.ToString("0.0000", CultureInfo.CurrentCulture)).PadLeft(10);
-        var sb = new StringBuilder();
-        sb.Append("H = [").Append(F(H11)).Append(F(H12)).Append(F(H13)).AppendLine(" ]");
-        sb.Append("    [").Append(F(H21)).Append(F(H22)).Append(F(H23)).AppendLine(" ]");
-        sb.Append("    [").Append(F(H31)).Append(F(H32)).Append(F(H33)).Append(" ]");
-        return sb.ToString();
     }
 
     // =====================================================================

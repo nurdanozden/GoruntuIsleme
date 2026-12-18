@@ -69,6 +69,21 @@ public interface IImageProcessorService
     /// <summary>[0, 255] aralığını [hedefMin, hedefMax] aralığına doğrusal sıkıştırır (her kanal).</summary>
     ImageData CompressHistogram(ImageData source, int targetMin, int targetMax);
 
+    /// <summary>Görüntünün gerçek en küçük–en büyük değer aralığını [hedefMin, hedefMax] aralığına taşır.</summary>
+    ImageData NormalizeRange(ImageData source, int targetMin, int targetMax);
+
+    /// <summary>Kontrast germe sınırlarını histogramın iki ucundan (%0,5 pay ile) kendisi bulur.</summary>
+    ImageData AutoContrast(ImageData source);
+
+    /// <summary>Hazır kontrast formülü; <paramref name="level"/> −255 (düz gri) … 255 (siyah-beyaz).</summary>
+    ImageData AdjustContrast(ImageData source, int level);
+
+    /// <summary>Karanlık fotoğrafı, karanlık bölgeleri daha çok açarak aydınlatır.</summary>
+    ImageData EnhanceNight(ImageData source, NightVisionOptions options);
+
+    /// <summary>Siyah-beyaz fotoğrafı, rengi verilen birkaç noktadan yola çıkarak renklendirir.</summary>
+    ImageData Colorize(ImageData source, IReadOnlyList<ColorHint> hints);
+
     /// <summary>Gri tona çevirip [X1, X2] aralığını [0, 255]'e gerer.</summary>
     ImageData ContrastStretchGray(ImageData source, ChannelBounds bounds);
 
@@ -171,6 +186,21 @@ public interface IImageProcessorService
     /// <summary>Düz renkli (opak) yeni tuval.</summary>
     ImageData CreateCanvas(int width, int height, byte gray);
 
+    /// <summary>Her satırı siyahtan (0) <paramref name="maximum"/> değerine giden kare görüntü.</summary>
+    ImageData CreateGradient(int size, int maximum);
+
+    /// <summary>Siyah kare zeminin ortasında beyaz daire.</summary>
+    ImageData CreateDisk(int size, int radius);
+
+    /// <summary>Hough dönüşümü ile doğruları bulur ve görüntünün üzerine çizer.</summary>
+    HoughLineResult DetectLines(ImageData source, HoughOptions options);
+
+    /// <summary>Hough dönüşümü ile daireleri bulur ve görüntünün üzerine çizer.</summary>
+    HoughCircleResult DetectCircles(ImageData source, HoughOptions options);
+
+    /// <summary>Doğru aramasındaki oy (parametre) uzayının görüntüsü: yatay eksen açı, dikey eksen uzaklık.</summary>
+    ImageData HoughSpace(ImageData source, int threshold);
+
     // ---------- Morfolojik işlemler & nesne analizi ----------
 
     /// <summary>3×3 şablonla aşındırma, yayma, açma, kapama veya morfolojik kenar (beyaz / parlak = ön plan).</summary>
@@ -202,6 +232,15 @@ public interface IImageProcessorService
     /// </summary>
     AdditionResult AddImages(ImageData first, ImageData second, AdditionOptions options);
 
+    /// <summary>Çıkarma, mutlak fark, çarpma veya bölme; 0–255 dışına taşan sonuçlar seçilen yöntemle toplanır.</summary>
+    ImageData CombineImages(ImageData first, ImageData second, ArithmeticOperation operation, OverflowMode overflow);
+
+    /// <summary>Tüm renk değerlerini <paramref name="factor"/> ile çarpar.</summary>
+    ImageData ScalePixels(ImageData source, double factor, OverflowMode overflow);
+
+    /// <summary>İç ışık açık ve kapalı çekilen iki fotoğraftan camdaki yansımayı giderir.</summary>
+    ImageData RemoveReflection(ImageData lit, ImageData dark, ReflectionOptions options);
+
     /// <summary>
     /// |P1 − P2| farkını eşikler, küçük parçaları eler ve kalan nesnelerin ağırlık merkezini, sınır kutusunu ve görüntü
     /// ortasından sapmasını bulur.
@@ -223,7 +262,7 @@ public interface IImageProcessorService
     // ---------- Mantıksal & bit düzlemi işlemleri ----------
 
     /// <summary>
-    /// Piksel piksel P1 &amp; P2, P1 | P2 veya P1 ^ P2. <paramref name="second"/> gerekirse <paramref name="first"/>'ün
+    /// Piksel piksel AND, OR, XOR, NAND veya NOR. <paramref name="second"/> gerekirse <paramref name="first"/>'ün
     /// boyutuna ölçeklenir; saydam pikseller siyah sayılır, çıktı opaktır.
     /// </summary>
     ImageData Bitwise(ImageData first, ImageData second, BitwiseOperator operation);

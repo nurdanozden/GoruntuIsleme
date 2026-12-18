@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ===================== Renk paleti (açık, nötr) ===================== -->
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F6F6F7" />
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F3F4F8" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#FAFAFB" />
     <SolidColorBrush x:Key="DividerBrush" Color="#E5E5E9" />
@@ -11,13 +11,18 @@
     <SolidColorBrush x:Key="IconTileBrush" Color="#F1F1F4" />
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1D1D22" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#6B6B76" />
-    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#9B9BA6" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5C5C68" />
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#858592" />
 
-    <SolidColorBrush x:Key="AccentBrush" Color="#5E6AD2" />
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#525EC6" />
-    <SolidColorBrush x:Key="AccentPressedBrush" Color="#4652B8" />
-    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#EEF0FB" />
+    <!-- Sol kategori menüsü -->
+    <SolidColorBrush x:Key="RailBrush" Color="#1B1D2A" />
+    <SolidColorBrush x:Key="RailHoverBrush" Color="#2A2D3F" />
+    <SolidColorBrush x:Key="RailTextBrush" Color="#A9ADC1" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="#5B5FE0" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#4C50CF" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#4044B8" />
+    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#EEEFFD" />
 
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <!-- Windows 11'de Fluent Icons, Windows 10'da MDL2 Assets kullanılır (ikisi de sistemle gelir) -->
@@ -45,12 +50,6 @@
 
     <Style x:Key="ButtonIconStyle" TargetType="TextBlock" BasedOn="{StaticResource IconTextStyle}">
         <Setter Property="Margin" Value="0,1,8,0" />
-    </Style>
-
-    <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
     </Style>
 
     <Style x:Key="StatusLabelStyle" TargetType="TextBlock">
@@ -161,6 +160,97 @@
         </Setter>
     </Style>
 
+    <!-- Araç çubuğunda açık / kapalı düğme (Histogram, Örnekler) -->
+    <Style x:Key="ToolbarToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource AccentSubtleBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Sol menüdeki kategori düğmesi: simge + ad -->
+    <Style x:Key="RailButtonStyle" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource RailTextBrush}" />
+        <Setter Property="Margin" Value="8,0,8,4" />
+        <Setter Property="Height" Value="62" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Chrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="10">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource RailHoverBrush}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Chrome" Property="BorderBrush" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Renk kutucuğu -->
+    <Style x:Key="SwatchButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Margin" Value="0,0,5,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Ring" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent">
+                        <Border CornerRadius="5" Background="{TemplateBinding Background}" BorderBrush="#26000000" BorderThickness="1" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Sol paneldeki işlem satırları -->
     <Style x:Key="OperationButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarButtonStyle}">
         <Setter Property="Height" Value="Auto" />
@@ -218,6 +308,57 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Kartın asıl eylemi: dolgulu buton. Diğerleri çerçeveli kalır. -->
+    <Style x:Key="CardActionStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+        <Setter Property="Height" Value="34" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsPrimary}" Value="True" />
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource AccentHoverBrush}" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- "Gelişmiş ayarlar" başlığı -->
+    <Style x:Key="DisclosureToggleStyle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent" Padding="0,3">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="Arrow" Text="&#xE76C;" Style="{StaticResource IconTextStyle}" FontSize="9" Margin="0,1,7,0" />
+                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

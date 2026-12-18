@@ -56,6 +56,8 @@ public sealed partial class ImageProcessorService
         'd' => "..#|..#|###|#.#|###",
         'x' => "...|#.#|.#.|#.#|...",
         'y' => "#.#|#.#|###|..#|##.",
+        'T' => "###|.#.|.#.|.#.|.#.",
+        'Y' => "#.#|#.#|.#.|.#.|.#.",
         ' ' => "",
         _ => throw new ArgumentOutOfRangeException(nameof(c), c, "Etiket yazı tipinde bu karakter yok."),
     };

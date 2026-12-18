@@ -2,12 +2,13 @@
 
 namespace GoruntuIsleme.Services.ImageProcessing.Tools;
 
-/// <summary>Sol panelde bir başlık altında gruplanan araçlar.</summary>
-public sealed record ToolCategory(string Title, IReadOnlyList<ImageTool> Tools);
+/// <summary>Sol menüdeki kategori ve araçları.</summary>
+/// <param name="Glyph">Segoe Fluent Icons / MDL2 Assets karakter kodu.</param>
+public sealed record ToolCategory(string Title, string Glyph, IReadOnlyList<ImageTool> Tools);
 
 /// <summary>
 /// Sol paneldeki açılır bir araç kartı: ortak parametreler + bu parametrelerle çalışan bir veya daha
-/// fazla aksiyon butonu (ör. "Bit Derinliği" kartı: bit sayısı parametresi, "Gri Tonlu" ve "RGB" aksiyonları).
+/// fazla aksiyon butonu (ör. "Döndürme" kartı: açı parametresi, "Döndür" ve "Ters Yöne" aksiyonları).
 /// </summary>
 /// <param name="Glyph">Segoe Fluent Icons / MDL2 Assets karakter kodu.</param>
 public sealed record ImageTool(
@@ -29,8 +30,20 @@ public sealed record ImageTool(
     /// </summary>
     public IReadOnlyList<HistogramRange> HistogramRanges { get; init; } = [];
 
+    /// <summary>true ise araç yüklü görüntü gerektirmez (ör. matristen görüntü üretme); görüntü yokken de çalışır.</summary>
+    public bool WorksWithoutImage { get; init; }
+
     /// <summary>Aksiyon butonlarının sütun sayısı; null ise buton sayısına göre otomatik.</summary>
     public int? ActionColumns { get; init; }
+
+    /// <summary>true ise butonlar eşdeğer seçeneklerdir (ör. kanallar); hiçbiri öne çıkarılmaz.</summary>
+    public bool HasEqualActions { get; init; }
+
+    /// <summary>
+    /// Kartın sekmeleri; boşsa tüm parametre ve aksiyonlar alt alta gösterilir. Sekme yalnızca görünümü değiştirir:
+    /// gizli sekmelerdeki parametreler değerini korur ve algoritmalara iletilir.
+    /// </summary>
+    public IReadOnlyList<string> Tabs { get; init; } = [];
 
     /// <summary>Canlı önizlemede kullanılacak aksiyonun sırası; null ise ilk aksiyon.</summary>
     public Func<OperationArguments, int>? PreviewAction { get; init; }
@@ -63,6 +76,9 @@ public sealed record ToolAction(
     /// null ise yalnızca aracın genel hazır olma durumu dikkate alınır.
     /// </summary>
     public Func<OperationArguments, bool>? EnabledWhen { get; init; }
+
+    /// <summary>Butonun gösterileceği sekme (<see cref="ImageTool.Tabs"/> içinden); null ise her zaman görünür.</summary>
+    public string? Tab { get; init; }
 
     /// <summary>Görüntünün yanında kartta gösterilecek bir sonuç da üreten algoritma (bkz. <see cref="WithResult"/>).</summary>
     public Func<ImageData, OperationArguments, (ImageData Image, AnalysisResult Result)>? ApplyWithResult { get; private init; }

@@ -9,7 +9,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=False}"
         Title="{Binding WindowTitle}"
-        Width="1320" Height="820" MinWidth="1000" MinHeight="620"
+        Width="1400" Height="860" MinWidth="1080" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource AppBackgroundBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
@@ -36,156 +36,212 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Templates/ToolTemplates.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Örnek görüntüler: hem araç çubuğundaki menüde hem karşılama ekranında -->
+            <DataTemplate x:Key="SampleTemplate" DataType="{x:Type vm:SampleViewModel}">
+                <Button Style="{StaticResource ActionButtonStyle}" Margin="0,0,6,6" Padding="12,0" Content="{Binding Name}"
+                        Command="{Binding Command}" Click="OnSampleChosen" />
+            </DataTemplate>
         </ResourceDictionary>
     </Window.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="86" />
+            <ColumnDefinition Width="348" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <!-- ===================== Araç çubuğu ===================== -->
-        <Border Grid.Row="0"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource DividerBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="14,8">
-            <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Border Width="26" Height="26" CornerRadius="6" Background="{StaticResource AccentBrush}">
-                        <TextBlock Text="&#xEB9F;" Style="{StaticResource IconTextStyle}" FontSize="13" Foreground="White" />
-                    </Border>
-                    <TextBlock Text="Görüntü İşleme" FontSize="14" FontWeight="SemiBold"
-                               VerticalAlignment="Center" Margin="10,0,8,0" />
-
-                    <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" />
-
-                    <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadImageCommand}" AutomationProperties.Name="Görsel Yükle"
-                            ToolTip="Bilgisayarınızdan bir görsel açın (Ctrl+O)" Margin="4,0,2,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8E5;" Style="{StaticResource ButtonIconStyle}" />
-                            <TextBlock Text="Görsel Yükle" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SaveImageCommand}" AutomationProperties.Name="Kaydet"
-                            ToolTip="İşlenmiş görüntüyü kaydedin (Ctrl+S)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74E;" Style="{StaticResource ButtonIconStyle}" />
-                            <TextBlock Text="Kaydet" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" />
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding UndoCommand}" AutomationProperties.Name="Geri Al"
-                            ToolTip="Son işlemi geri alın (Ctrl+Z)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7A7;" Style="{StaticResource ButtonIconStyle}" />
-                            <TextBlock Text="Geri Al" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding RedoCommand}" AutomationProperties.Name="Yinele"
-                            ToolTip="Geri alınan işlemi yineleyin (Ctrl+Y)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7A6;" Style="{StaticResource ButtonIconStyle}" />
-                            <TextBlock Text="Yinele" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-
-                    <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" />
-
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding ResetCommand}" AutomationProperties.Name="Sıfırla"
-                            ToolTip="Orijinal görüntüye dönün (Ctrl+R) — Geri Al ile geri alınabilir">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" Style="{StaticResource ButtonIconStyle}" />
-                            <TextBlock Text="Sıfırla" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-
-                <TextBlock DockPanel.Dock="Right"
-                           Text="{Binding FileName}"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           VerticalAlignment="Center"
-                           MaxWidth="380"
-                           TextTrimming="CharacterEllipsis" />
+        <!-- ===================== Kategori menüsü ===================== -->
+        <Border Grid.Column="0" Background="{StaticResource RailBrush}">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Width="38" Height="38" CornerRadius="11" Margin="0,16,0,18"
+                        Background="{StaticResource AccentBrush}">
+                    <TextBlock Text="&#xEB9F;" Style="{StaticResource IconTextStyle}" FontSize="19" Foreground="White" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Categories}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type tools:ToolCategoryViewModel}">
+                            <RadioButton Style="{StaticResource RailButtonStyle}" GroupName="Categories"
+                                         IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                         AutomationProperties.Name="{Binding Title}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconTextStyle}" FontSize="19" />
+                                    <TextBlock Text="{Binding Title}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </DockPanel>
         </Border>
 
-        <ProgressBar Grid.Row="0"
-                     VerticalAlignment="Bottom"
-                     Style="{StaticResource ThinProgressBarStyle}"
-                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+        <!-- ===================== Araç paneli ===================== -->
+        <Border Grid.Column="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="16,16,16,0">
+                    <TextBox x:Name="SearchBox" Style="{StaticResource TextInputStyle}" Height="34" Padding="32,0,30,0"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="İşlem ara" />
+                    <TextBlock Text="&#xE721;" Style="{StaticResource IconTextStyle}" FontSize="13" HorizontalAlignment="Left"
+                               Margin="11,0,0,0" Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False" />
+                    <TextBlock Text="İşlem ara: canny, döndür, gölge…" Margin="35,0,0,0" VerticalAlignment="Center" FontSize="12.5"
+                               Foreground="{StaticResource TextTertiaryBrush}" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SearchText}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button Style="{StaticResource ToolbarButtonStyle}" Width="26" Height="26" Padding="0" HorizontalAlignment="Right"
+                            Command="{Binding ClearSearchCommand}" AutomationProperties.Name="Aramayı temizle"
+                            Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="&#xE711;" Style="{StaticResource IconTextStyle}" FontSize="10" />
+                    </Button>
+                </Grid>
 
-        <!-- ===================== İçerik ===================== -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding PanelTitle}" FontSize="19" FontWeight="SemiBold" Margin="18,18,18,10" />
 
-            <!-- Sol kontrol paneli -->
-            <Border Grid.Column="0"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource DividerBrush}"
-                    BorderThickness="0,0,1,0">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="İşlemler" FontSize="13" FontWeight="SemiBold"
-                               Margin="18,16,18,4" />
+                <TextBlock DockPanel.Dock="Top" Text="Bu adla bir işlem bulunamadı. Daha kısa bir sözcük deneyin."
+                           Visibility="{Binding IsSearchEmpty, Converter={StaticResource BoolToVisibility}}"
+                           Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="18,0" />
 
-                    <TextBlock DockPanel.Dock="Bottom"
-                               Text="İşlemler, sağdaki işlenmiş görüntünün son hâli üzerine sırayla uygulanır."
-                               Foreground="{StaticResource TextTertiaryBrush}"
-                               FontSize="11.5"
-                               TextWrapping="Wrap"
-                               Margin="18,12,18,16" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <!-- Kart görünümü: Views/Templates/ToolTemplates.xaml (ToolViewModel) -->
+                    <ItemsControl ItemsSource="{Binding VisibleTools}" Margin="10,0,10,16" Focusable="False" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Categories}" Margin="10,10,10,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type tools:ToolCategoryViewModel}">
-                                    <StackPanel Margin="0,0,0,18">
-                                        <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabelStyle}"
-                                                   Margin="8,0,0,6" />
-                                        <!-- Kart görünümü: Views/Templates/ToolTemplates.xaml (ToolViewModel) -->
-                                        <ItemsControl ItemsSource="{Binding Tools}" Focusable="False" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+        <!-- ===================== Çalışma alanı ===================== -->
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Araç çubuğu -->
+            <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                    BorderThickness="0,0,0,1" Padding="14,9">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadImageCommand}"
+                                AutomationProperties.Name="Görüntü Aç" ToolTip="Bilgisayarınızdan bir görüntü açın (Ctrl+O)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8E5;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Görüntü Aç" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <ToggleButton x:Name="SamplesButton" Style="{StaticResource ToolbarToggleStyle}" AutomationProperties.Name="Örnekler"
+                                      ToolTip="Denemek için hazır görüntüler"
+                                      Visibility="{Binding HasSamples, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B9;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Örnekler" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup x:Name="SamplesPopup" StaysOpen="False" AllowsTransparency="True" VerticalOffset="4"
+                               IsOpen="{Binding IsChecked, ElementName=SamplesButton, Mode=TwoWay}"
+                               PlacementTarget="{Binding ElementName=SamplesButton}">
+                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="14,12,8,8" Width="420" Margin="0,0,12,12"
+                                    TextElement.Foreground="{StaticResource TextPrimaryBrush}" TextElement.FontFamily="{StaticResource UiFont}">
+                                <Border.Effect>
+                                    <DropShadowEffect ShadowDepth="2" BlurRadius="14" Opacity="0.16" />
+                                </Border.Effect>
+                                <ItemsControl ItemsSource="{Binding Samples}" ItemTemplate="{StaticResource SampleTemplate}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+
+                        <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding SaveImageCommand}" AutomationProperties.Name="Kaydet"
+                                ToolTip="İşlenmiş görüntüyü kaydedin (Ctrl+S)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74E;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Kaydet" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" />
+
+                        <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding UndoCommand}" AutomationProperties.Name="Geri Al"
+                                ToolTip="Son işlemi geri alın (Ctrl+Z)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7A7;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Geri Al" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding RedoCommand}" AutomationProperties.Name="Yinele"
+                                ToolTip="Geri alınan işlemi yineleyin (Ctrl+Y)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7A6;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Yinele" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButtonStyle}" Command="{Binding ResetCommand}" AutomationProperties.Name="Başa Dön"
+                                ToolTip="Tüm işlemleri kaldırıp ilk görüntüye dönün (Ctrl+R)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" Style="{StaticResource ButtonIconStyle}" />
+                                <TextBlock Text="Başa Dön" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggleStyle}" IsChecked="{Binding IsHistogramVisible}"
+                                  AutomationProperties.Name="Histogram" ToolTip="Histogramı göster veya gizle">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D2;" Style="{StaticResource ButtonIconStyle}" />
+                            <TextBlock Text="Histogram" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButtonStyle}" Command="{Binding OpenPaletteCommand}"
+                            AutomationProperties.Name="Renk Paleti" ToolTip="Renk seçin, değerlerini görün ve kaydedin">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" Style="{StaticResource ButtonIconStyle}" />
+                            <TextBlock Text="Renk Paleti" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </DockPanel>
             </Border>
 
-            <!-- Görüntü panelleri + histogram (aradaki tutamaçla yükseklik ayarlanabilir) -->
-            <Grid Grid.Column="1" Margin="16">
+            <ProgressBar Grid.Row="0" VerticalAlignment="Bottom" Style="{StaticResource ThinProgressBarStyle}"
+                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+
+            <!-- Görüntü panelleri + histogram -->
+            <Grid Grid.Row="1" Margin="14" Visibility="{Binding HasImage, Converter={StaticResource BoolToVisibility}}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" MinHeight="220" />
-                    <RowDefinition Height="12" />
-                    <RowDefinition Height="250" MinHeight="150" />
+                    <RowDefinition Height="*" MinHeight="200" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="HistogramRow" Height="216" MinHeight="140" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="14" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <controls:ImagePanel Grid.Column="0"
-                                         Title="Orijinal Görüntü"
+                                         Title="Orijinal"
                                          BadgeText="{Binding OriginalSizeText}"
                                          ImageSource="{Binding OriginalImage}"
-                                         PointerCommand="{Binding OriginalPointerCommand}"
-                                         PlaceholderTitle="Henüz görsel yüklenmedi"
-                                         PlaceholderText="Araç çubuğundaki “Görsel Yükle” butonunu kullanın ya da bir görsel dosyasını pencereye sürükleyip bırakın." />
+                                         PointerCommand="{Binding OriginalPointerCommand}" />
 
                     <controls:ImagePanel Grid.Column="2"
-                                         Title="İşlenmiş Görüntü"
+                                         Title="İşlenmiş"
                                          BadgeText="{Binding CurrentStateName}"
                                          IsBadgeAccent="True"
                                          ImageSource="{Binding ProcessedImage}"
@@ -195,90 +251,75 @@
                                          IsRoiDrawing="{Binding Roi.IsDrawing}"
                                          RoiHoverPoint="{Binding Roi.HoverPoint}"
                                          CanvasOverlay="{Binding CanvasOverlay}"
-                                         IsCanvasPicking="{Binding IsCanvasPicking}"
-                                         PlaceholderTitle="İşlenmiş görüntü burada görünecek"
-                                         PlaceholderText="Bir görsel yükledikten sonra soldaki panelden bir işlem seçin." />
+                                         IsCanvasPicking="{Binding IsCanvasPicking}" />
                 </Grid>
 
-                <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                <GridSplitter x:Name="HistogramSplitter" Grid.Row="1" Height="14" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                               ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Focusable="False"
                               Cursor="SizeNS" ToolTip="Sürükleyerek histogram yüksekliğini ayarlayın">
                     <GridSplitter.Template>
                         <ControlTemplate TargetType="GridSplitter">
                             <Border Background="Transparent">
-                                <Rectangle Width="40" Height="4" RadiusX="2" RadiusY="2"
-                                           Fill="{StaticResource DividerBrush}" />
+                                <Rectangle Width="40" Height="4" RadiusX="2" RadiusY="2" Fill="{StaticResource DividerBrush}" />
                             </Border>
                         </ControlTemplate>
                     </GridSplitter.Template>
                 </GridSplitter>
 
-                <!-- ===================== Histogram paneli ===================== -->
-                <Border Grid.Row="2"
-                        Background="{StaticResource SurfaceBrush}"
-                        BorderBrush="{StaticResource DividerBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8">
+                <Border x:Name="HistogramPanel" Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                        BorderThickness="1" CornerRadius="10">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="44" />
+                            <RowDefinition Height="42" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1" Padding="16,0,12,0">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowGray}" AutomationProperties.Name="Gri histogram"
-                                                  ToolTip="Gri ton (luminans) histogramı">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="8" Height="8" Fill="#55555F" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="Gri" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowRed}" AutomationProperties.Name="Kırmızı histogram"
-                                                  ToolTip="Kırmızı kanal histogramı">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="8" Height="8" Fill="#E5484D" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="R" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowGreen}" AutomationProperties.Name="Yeşil histogram"
-                                                  ToolTip="Yeşil kanal histogramı">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="8" Height="8" Fill="#30A46C" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="G" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowBlue}" AutomationProperties.Name="Mavi histogram"
-                                                  ToolTip="Mavi kanal histogramı">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Ellipse Width="8" Height="8" Fill="#3E63DD" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="B" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" Height="16" />
-                                    <ToggleButton Style="{StaticResource ChipToggleStyle}" Margin="0"
-                                                  IsChecked="{Binding Histogram.UseLogScale}" Content="Log"
-                                                  ToolTip="Logaritmik ölçek: tek bir tepe baskınken küçük değerleri görünür kılar" />
-                                </StackPanel>
+                        <DockPanel Margin="16,0,12,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowGray}" AutomationProperties.Name="Gri histogram">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="#55555F" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Gri" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowRed}" AutomationProperties.Name="Kırmızı histogram">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="#E5484D" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Kırmızı" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowGreen}" AutomationProperties.Name="Yeşil histogram">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="#30A46C" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Yeşil" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <ToggleButton Style="{StaticResource ChipToggleStyle}" IsChecked="{Binding Histogram.ShowBlue}" AutomationProperties.Name="Mavi histogram">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="#3E63DD" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="Mavi" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <Rectangle Style="{StaticResource ToolbarSeparatorStyle}" Height="16" />
+                                <ToggleButton Style="{StaticResource ChipToggleStyle}" Margin="0" IsChecked="{Binding Histogram.UseLogScale}"
+                                              Content="Küçükleri büyüt" ToolTip="Logaritmik ölçek: az sayıdaki tonlar da görünür" />
+                            </StackPanel>
 
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Histogram" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" />
-                                    <Border Background="{StaticResource HoverBrush}" CornerRadius="6" Padding="2">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton Style="{StaticResource SegmentRadioStyle}" GroupName="HistogramSource"
-                                                         Content="İşlenmiş" IsChecked="{Binding Histogram.IsProcessedSource}"
-                                                         ToolTip="İşlenmiş panelde gösterilen görüntünün (önizleme dahil) histogramı" />
-                                            <RadioButton Style="{StaticResource SegmentRadioStyle}" GroupName="HistogramSource"
-                                                         Content="Orijinal" IsChecked="{Binding Histogram.IsOriginalSource}" />
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Histogram" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <Border Background="{StaticResource HoverBrush}" CornerRadius="6" Padding="2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentRadioStyle}" GroupName="HistogramSource"
+                                                     Content="Orijinal" IsChecked="{Binding Histogram.IsOriginalSource}" />
+                                        <RadioButton Style="{StaticResource SegmentRadioStyle}" GroupName="HistogramSource"
+                                                     Content="İşlenmiş" IsChecked="{Binding Histogram.IsProcessedSource}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
 
-                        <controls:HistogramChart Grid.Row="1" Margin="6,6,6,0"
+                        <controls:HistogramChart Grid.Row="1" Margin="6,0,6,0"
                                                  Histogram="{Binding Histogram.Data}"
                                                  ShowGray="{Binding Histogram.ShowGray}"
                                                  ShowRed="{Binding Histogram.ShowRed}"
@@ -288,60 +329,75 @@
                                                  Markers="{Binding Histogram.Markers}"
                                                  PickCommand="{Binding Histogram.PickCommand}" />
 
-                        <DockPanel Grid.Row="2" Margin="16,2,16,10" TextElement.FontSize="11.5">
-                            <TextBlock DockPanel.Dock="Left" Text="{Binding Histogram.StatsText}"
-                                       Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,16,0" />
-                            <TextBlock Text="{Binding Histogram.HintText}" Foreground="{StaticResource TextTertiaryBrush}"
-                                       TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                        <DockPanel Grid.Row="2" Margin="16,0,16,8" TextElement.FontSize="12">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Histogram.HintText}" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentBrush}" Margin="16,0,0,0" />
+                            <TextBlock Text="{Binding Histogram.StatsText}" Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </Grid>
                 </Border>
             </Grid>
+
+            <!-- Karşılama ekranı (görüntü yokken) -->
+            <Border Grid.Row="1" Margin="14" CornerRadius="12" Background="{StaticResource SurfaceBrush}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasImage}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Rectangle Stroke="{StaticResource DividerBrush}" StrokeThickness="2" StrokeDashArray="5 4" RadiusX="12" RadiusY="12" />
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560" Margin="32">
+                        <Border Width="76" Height="76" CornerRadius="22" Background="{StaticResource AccentSubtleBrush}">
+                            <TextBlock Text="&#xEB9F;" Style="{StaticResource IconTextStyle}" FontSize="34" Foreground="{StaticResource AccentBrush}" />
+                        </Border>
+                        <TextBlock Text="Bir görüntüyle başlayın" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,20,0,6" />
+                        <TextBlock Text="Dosyayı buraya sürükleyip bırakın veya bilgisayarınızdan seçin." FontSize="14"
+                                   Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadImageCommand}" Height="40" Padding="22,0"
+                                FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,20,0,0" Content="Görüntü Aç" />
+                        <StackPanel Margin="0,32,0,0" Visibility="{Binding HasSamples, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Ya da hazır bir örnekle deneyin" Foreground="{StaticResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center" Margin="0,0,0,12" />
+                            <ItemsControl ItemsSource="{Binding Samples}" ItemTemplate="{StaticResource SampleTemplate}" Focusable="False"
+                                          HorizontalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel HorizontalAlignment="Center" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Durum çubuğu -->
+            <Border Grid.Row="2" Height="30" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource DividerBrush}"
+                    BorderThickness="0,1,0,0" Padding="16,0" TextElement.FontSize="12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <!-- İmlecin altındaki pikselin konumu ve rengi -->
+                        <TextBlock Text="X, Y" Style="{StaticResource StatusLabelStyle}" />
+                        <TextBlock Text="{Binding Inspector.PositionText}" Style="{StaticResource StatusValueStyle}" MinWidth="66" />
+                        <Border Width="12" Height="12" CornerRadius="3" Margin="8,0,6,0" VerticalAlignment="Center"
+                                Background="{Binding Inspector.Swatch}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
+                        <TextBlock Text="RGB" Style="{StaticResource StatusLabelStyle}" />
+                        <TextBlock Text="{Binding Inspector.ColorText}" Style="{StaticResource StatusValueStyle}" MinWidth="84" />
+                        <Rectangle Style="{StaticResource StatusSeparatorStyle}" />
+                        <TextBlock Text="Boyut" Style="{StaticResource StatusLabelStyle}" />
+                        <TextBlock Text="{Binding ImageSizeText}" Style="{StaticResource StatusValueStyle}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,20,0" />
+                </DockPanel>
+            </Border>
         </Grid>
-
-        <!-- ===================== Durum çubuğu ===================== -->
-        <Border Grid.Row="2"
-                Height="28"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource DividerBrush}"
-                BorderThickness="0,1,0,0"
-                Padding="16,0"
-                TextElement.FontSize="12">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <!-- Piksel müfettişi: imlecin altındaki pikselin koordinatı ve rengi -->
-                    <TextBlock Text="X, Y" Style="{StaticResource StatusLabelStyle}" />
-                    <TextBlock Text="{Binding Inspector.PositionText}" Style="{StaticResource StatusValueStyle}"
-                               MinWidth="66" />
-                    <Border Width="11" Height="11" CornerRadius="2" Margin="6,0,6,0" VerticalAlignment="Center"
-                            Background="{Binding Inspector.Swatch}" BorderBrush="{StaticResource DividerBrush}"
-                            BorderThickness="1" />
-                    <TextBlock Text="RGB" Style="{StaticResource StatusLabelStyle}" />
-                    <TextBlock Text="{Binding Inspector.ColorText}" Style="{StaticResource StatusValueStyle}"
-                               MinWidth="84" />
-
-                    <Rectangle Style="{StaticResource StatusSeparatorStyle}" />
-
-                    <TextBlock Text="Boyut" Style="{StaticResource StatusLabelStyle}" />
-                    <TextBlock Text="{Binding ImageSizeText}" Style="{StaticResource StatusValueStyle}" />
-
-                    <Rectangle Style="{StaticResource StatusSeparatorStyle}" />
-
-                    <TextBlock Text="Son işlem" Style="{StaticResource StatusLabelStyle}" />
-                    <TextBlock Text="{Binding LastOperationText}" Style="{StaticResource StatusValueStyle}" />
-
-                    <Rectangle Style="{StaticResource StatusSeparatorStyle}" />
-
-                    <TextBlock Text="Süre" Style="{StaticResource StatusLabelStyle}" />
-                    <TextBlock Text="{Binding LastDurationText}" Style="{StaticResource StatusValueStyle}"
-                               MinWidth="56" />
-                </StackPanel>
-
-                <TextBlock Text="{Binding StatusMessage}"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-        </Border>
     </Grid>
 </Window>

@@ -67,8 +67,8 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type tools:SelectableItemViewModel}">
-                        <Button Style="{StaticResource ChipButtonStyle}" Margin="2" Height="28" Padding="4,0"
-                                Content="{Binding Label}" Command="{Binding Command}" />
+                        <Button Style="{StaticResource ChipButtonStyle}" Margin="2" Height="30" Padding="4,0"
+                                Content="{Binding Label}" Command="{Binding Command}" ToolTip="{Binding ToolTip}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -79,22 +79,24 @@
     <DataTemplate DataType="{x:Type tools:RegionParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Roi.StatusText}" FontSize="12" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Roi.StatusText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
                            Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>
             <UniformGrid Columns="3" Margin="-3,4,-3,0">
-                <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Yeni Çizim"
+                <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Bölge Çiz"
                         Command="{Binding Roi.StartCommand}"
-                        ToolTip="Poligon çizim modunu başlatır (varsa mevcut seçim silinir)" />
-                <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Kapat"
+                        ToolTip="Görüntüye tıklayarak bölgenin köşelerini belirleyin (önceki bölge silinir)" />
+                <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Bitir"
                         Command="{Binding Roi.CloseCommand}"
-                        ToolTip="Çokgeni kapatır (en az 3 köşe) — sağ tık veya çift tık ile de kapatılır" />
+                        ToolTip="Bölgeyi tamamlar (en az 3 köşe); sağ tık veya çift tık da aynı işi yapar" />
                 <Button Style="{StaticResource ActionButtonStyle}" Margin="3" Content="Temizle"
-                        Command="{Binding Roi.ClearCommand}" ToolTip="Seçimi kaldırır (Esc: çizimi iptal)" />
+                        Command="{Binding Roi.ClearCommand}" ToolTip="Bölgeyi siler" />
             </UniformGrid>
-            <TextBlock Text="İşlenmiş görüntüye tıklayarak köşe ekleyin · Sağ tık / çift tık: kapat · Esc: iptal"
-                       FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            <!-- Kullanım ipucu yalnızca çizim sırasında gösterilir -->
+            <TextBlock Text="İşlenmiş görüntüye tıklayarak köşe ekleyin. Bitirmek için sağ tıklayın, vazgeçmek için Esc."
+                       Visibility="{Binding Roi.IsDrawing, Converter={StaticResource BoolToVisibility}}"
+                       FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
     </DataTemplate>
 
@@ -150,14 +152,14 @@
     <DataTemplate DataType="{x:Type tools:CanvasPickParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
                            Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>
             <Grid Margin="-3,4,-3,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <ToggleButton Style="{StaticResource ActionToggleStyle}" Margin="3"
                               IsChecked="{Binding IsArmed, Mode=TwoWay}"
@@ -168,10 +170,11 @@
                         <TextBlock Text="{Binding ArmLabel}" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
-                <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Margin="3"
-                        Content="{Binding ClearLabel}" Command="{Binding ClearCommand}" />
+                <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Margin="3" Padding="12,0"
+                        Content="{Binding ClearLabel}" Command="{Binding ClearCommand}"
+                        Visibility="{Binding HasClear, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
     </DataTemplate>
@@ -180,7 +183,7 @@
     <DataTemplate DataType="{x:Type tools:PointSetParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
                            Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>
@@ -198,41 +201,26 @@
                         Content="{Binding ClearLabel}" Command="{Binding ClearCommand}"
                         ToolTip="Tüm noktaları siler (sağ tık: yalnızca son noktayı siler)" />
             </UniformGrid>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
-            <!-- Noktalar tamamlanınca hesaplanan homografi matrisi -->
+            <!-- Seçilen köşelerle ilgili uyarı (ör. köşeler aynı çizgi üzerinde) -->
             <Border Margin="0,8,0,0" Padding="8,6" CornerRadius="6" Background="{StaticResource HoverBrush}"
                     Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="{Binding DetailText}" FontFamily="Consolas" FontSize="11"
-                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="NoWrap" />
+                <TextBlock Text="{Binding DetailText}" FontSize="12"
+                           Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
             </Border>
         </StackPanel>
     </DataTemplate>
 
-    <!-- ===================== Parametre: bilgi satırı (ör. çekirdek matrisi) ===================== -->
+    <!-- ===================== Parametre: bilgi satırı ===================== -->
     <DataTemplate DataType="{x:Type tools:InfoParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
-            <TextBlock x:Name="Caption" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
+            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
                        Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock x:Name="PlainText" Text="{Binding Text}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"
-                       Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Foreground="{StaticResource TextSecondaryBrush}"
                        Visibility="{Binding HasText, Converter={StaticResource BoolToVisibility}}" />
-            <Border x:Name="MonoBox" Visibility="Collapsed" Margin="0,5,0,0" CornerRadius="6"
-                    Background="{StaticResource HoverBrush}">
-                <!-- Büyük çekirdekler (9×9) panele sığmazsa yatay kaydırılır -->
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                              Focusable="False" Padding="8,6">
-                    <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="11"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
-                </ScrollViewer>
-            </Border>
         </StackPanel>
-        <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding Monospace}" Value="True">
-                <Setter TargetName="PlainText" Property="Visibility" Value="Collapsed" />
-                <Setter TargetName="MonoBox" Property="Visibility" Value="Visible" />
-            </DataTrigger>
-        </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- ===================== Parametre: diğer ayarları değiştiren buton ===================== -->
@@ -251,7 +239,7 @@
     <DataTemplate DataType="{x:Type tools:BrushParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
                            Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>
@@ -264,7 +252,7 @@
                     <TextBlock Text="{Binding ArmLabel}" VerticalAlignment="Center" />
                 </StackPanel>
             </ToggleButton>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
     </DataTemplate>
@@ -274,8 +262,8 @@
         <StackPanel Margin="0,0,0,12">
             <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
                        Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Text="{Binding Caption}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"
-                       Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                       Foreground="{StaticResource TextSecondaryBrush}"
                        Visibility="{Binding HasCaption, Converter={StaticResource BoolToVisibility}}" />
             <Border Margin="0,5,0,0" Padding="6,6,6,4" CornerRadius="6" Background="{StaticResource HoverBrush}">
                 <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
@@ -301,7 +289,7 @@
     <!-- ===================== Sonuç içeriği: ipucu + kutucuklar + ayrıntı (ölçüm ve sonuç parametrelerinde ortak) ===================== -->
     <DataTemplate x:Key="ResultContentTemplate">
         <StackPanel>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0"
                        Visibility="{Binding HasHint, Converter={StaticResource BoolToVisibility}}" />
             <ItemsControl ItemsSource="{Binding Cells}" Focusable="False" Margin="-3,6,-3,0"
@@ -317,7 +305,7 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Title}" FontSize="11" TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold"
+                                <TextBlock Text="{Binding Value}" FontSize="18" FontWeight="SemiBold"
                                            Foreground="{StaticResource AccentBrush}" />
                                 <TextBlock Text="{Binding Caption}" FontSize="10.5" TextWrapping="Wrap"
                                            Foreground="{StaticResource TextTertiaryBrush}" />
@@ -330,7 +318,7 @@
                     Visibility="{Binding HasDetails, Converter={StaticResource BoolToVisibility}}">
                 <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Focusable="False"
                               behaviors:ElementBehaviors.PassWheelAtEnd="True">
-                    <TextBlock Text="{Binding Details}" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" LineHeight="18"
                                Foreground="{StaticResource TextPrimaryBrush}" />
                 </ScrollViewer>
             </Border>
@@ -379,8 +367,62 @@
                 <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Margin="3"
                         Content="Temizle" Command="{Binding ClearCommand}" />
             </Grid>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- ===================== Parametre: paletten renk ===================== -->
+    <DataTemplate DataType="{x:Type tools:ColorParameterViewModel}">
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Style="{StaticResource ActionButtonStyle}" Padding="12,0" Content="Değiştir"
+                    Command="{Binding PickCommand}" />
+            <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="7" Background="{Binding Swatch}"
+                    BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
+            <StackPanel Margin="10,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="{Binding StatusText}" FontSize="12" />
+            </StackPanel>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ===================== Parametre: renk noktaları (siyah-beyaz renklendirme) ===================== -->
+    <DataTemplate DataType="{x:Type tools:ColorHintsParameterViewModel}">
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <ItemsControl ItemsSource="{Binding Swatches}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type tools:ColorSwatchViewModel}">
+                        <Button Style="{StaticResource SwatchButtonStyle}" Width="30" Height="30" Background="{Binding Brush}"
+                                Command="{Binding Command}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid Margin="0,5,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="34" Height="30" CornerRadius="7" Background="{Binding CurrentBrush}" ToolTip="Seçili renk"
+                        BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" />
+                <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Margin="6,0,0,0" Content="Başka Renk…"
+                        Command="{Binding PickCommand}" />
+                <ToggleButton Grid.Column="2" Style="{StaticResource ActionToggleStyle}" Margin="6,0,0,0" Content="Nokta Koy"
+                              IsChecked="{Binding IsArmed, Mode=TwoWay}"
+                              ToolTip="Açıkken işlenmiş görüntüye her tıklama seçili renkte bir nokta koyar" />
+            </Grid>
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Style="{StaticResource ActionButtonStyle}" Padding="12,0" Content="Noktaları Sil"
+                        Command="{Binding ClearCommand}" />
+                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource AccentBrush}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
         </StackPanel>
     </DataTemplate>
 
@@ -388,7 +430,7 @@
     <DataTemplate DataType="{x:Type tools:ImageFileParameterViewModel}">
         <StackPanel Margin="0,0,0,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"
                            Foreground="{StaticResource AccentBrush}" />
                 <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             </DockPanel>
@@ -407,7 +449,7 @@
                 <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Margin="3"
                         Content="Kaldır" Command="{Binding ClearCommand}" />
             </Grid>
-            <TextBlock Text="{Binding Hint}" FontSize="11" Foreground="{StaticResource TextTertiaryBrush}"
+            <TextBlock Text="{Binding Hint}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
                        TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
     </DataTemplate>
@@ -442,10 +484,15 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Koşullu parametreler (ör. yalnız RGB modunda görünen sınırlar) -->
+    <Style x:Key="ParameterContainerStyle" TargetType="ContentPresenter">
+        <Setter Property="Visibility" Value="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}" />
+    </Style>
+
     <!-- ===================== Araç kartı ===================== -->
     <DataTemplate DataType="{x:Type tools:ToolViewModel}">
-        <Border x:Name="Card" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent"
-                Background="Transparent" Margin="0,0,0,3"
+        <Border x:Name="Card" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent"
+                Background="Transparent" Margin="0,0,0,4"
                 behaviors:ElementBehaviors.BringIntoViewWhen="{Binding IsExpanded}">
             <StackPanel>
                 <Button Style="{StaticResource OperationButtonStyle}" Margin="0"
@@ -457,16 +504,15 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="IconTile" Width="30" Height="30" CornerRadius="6"
+                        <Border x:Name="IconTile" Width="36" Height="36" CornerRadius="9"
                                 Background="{StaticResource IconTileBrush}">
-                            <TextBlock x:Name="IconGlyph" Text="{Binding Glyph}" Style="{StaticResource IconTextStyle}"
+                            <TextBlock x:Name="IconGlyph" Text="{Binding Glyph}" Style="{StaticResource IconTextStyle}" FontSize="16"
                                        Foreground="{StaticResource TextSecondaryBrush}" />
                         </Border>
-                        <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Description}" FontSize="11.5"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Description}" FontSize="12" Margin="0,1,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
                         </StackPanel>
                         <TextBlock x:Name="Chevron" Grid.Column="2" Text="&#xE70D;"
                                    Style="{StaticResource IconTextStyle}" FontSize="10"
@@ -474,22 +520,45 @@
                     </Grid>
                 </Button>
 
-                <StackPanel x:Name="Body" Visibility="Collapsed" Margin="12,6,12,10">
-                    <TextBlock x:Name="LiveHint" Visibility="Collapsed" Margin="0,0,0,8"
-                               Text="Canlı önizleme: değişiklikler sağda hemen görünür, kalıcı olması için uygulayın."
-                               FontSize="11" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
+                <StackPanel x:Name="Body" Visibility="Collapsed" Margin="14,8,14,14">
+                    <ItemsControl ItemsSource="{Binding PinnedParameters}" Focusable="False"
+                                  ItemContainerStyle="{StaticResource ParameterContainerStyle}" />
 
-                    <ItemsControl ItemsSource="{Binding Parameters}" Focusable="False">
-                        <!-- Koşullu parametreler (ör. yalnız RGB modunda görünen sınırlar) -->
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Visibility"
-                                        Value="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                    </ItemsControl>
+                    <!-- Sekmeler (yalnızca sekmeli kartlarda) -->
+                    <Border Background="{StaticResource HoverBrush}" CornerRadius="7" Padding="2" Margin="0,0,0,12"
+                            Visibility="{Binding HasTabs, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl ItemsSource="{Binding Tabs}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type tools:SelectableItemViewModel}">
+                                    <RadioButton Style="{StaticResource SegmentRadioStyle}" Height="28" Padding="6,0"
+                                                 Content="{Binding Label}" Command="{Binding Command}"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
 
-                    <ItemsControl ItemsSource="{Binding Actions}" Focusable="False" Margin="-3,0">
+                    <ItemsControl ItemsSource="{Binding BodyParameters}" Focusable="False"
+                                  ItemContainerStyle="{StaticResource ParameterContainerStyle}" />
+
+                    <!-- Gelişmiş ayarlar: yalnızca isteyen açsın -->
+                    <StackPanel Visibility="{Binding HasVisibleAdvanced, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,12">
+                        <ToggleButton Style="{StaticResource DisclosureToggleStyle}" Content="Gelişmiş ayarlar" HorizontalAlignment="Left"
+                                      IsChecked="{Binding IsAdvancedOpen, Mode=TwoWay}" />
+                        <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="2,0,0,0" Padding="12,0,0,0" Margin="3,8,0,0"
+                                Visibility="{Binding IsAdvancedOpen, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding AdvancedParameters}" Focusable="False"
+                                          ItemContainerStyle="{StaticResource ParameterContainerStyle}" />
+                        </Border>
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Actions}" Focusable="False" Margin="-3,0"
+                                  ItemContainerStyle="{StaticResource ParameterContainerStyle}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Columns="{Binding ActionColumns}" />
@@ -497,7 +566,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type tools:ToolActionViewModel}">
-                                <Button Style="{StaticResource ActionButtonStyle}" Margin="3"
+                                <Button Style="{StaticResource CardActionStyle}" Margin="3"
                                         Content="{Binding Label}"
                                         ToolTip="{Binding ToolTip}"
                                         Command="{Binding Command}" />
@@ -514,11 +583,8 @@
                 <Setter TargetName="Card" Property="Background" Value="{StaticResource SurfaceSubtleBrush}" />
                 <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource DividerBrush}" />
                 <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
-                <Setter TargetName="IconTile" Property="Background" Value="{StaticResource AccentSubtleBrush}" />
-                <Setter TargetName="IconGlyph" Property="Foreground" Value="{StaticResource AccentBrush}" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding SupportsLivePreview}" Value="True">
-                <Setter TargetName="LiveHint" Property="Visibility" Value="Visible" />
+                <Setter TargetName="IconTile" Property="Background" Value="{StaticResource AccentBrush}" />
+                <Setter TargetName="IconGlyph" Property="Foreground" Value="White" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>

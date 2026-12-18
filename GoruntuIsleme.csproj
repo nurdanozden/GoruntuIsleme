@@ -30,4 +30,9 @@
     <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Programla gelen örnek görüntüler: exe'nin yanındaki "Ornekler" klasörü -->
+  <ItemGroup>
+    <Content Include="Ornekler\*.png" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
 </Project>

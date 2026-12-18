@@ -1,0 +1,43 @@
+GÖRÜNTÜ İŞLEME UYGULAMASI
+=========================
+
+ÇALIŞTIRMA
+  bin\Debug\net8.0-windows\win-x64\GoruntuIsleme.exe dosyasına çift tıklayın.
+  Kurulum gerekmez; .NET çalışma ortamı exe'nin yanındaki dosyalarla birlikte gelir.
+  Klasörü taşırken Debug klasörünün TAMAMINI kopyalayın (yalnızca exe yetmez).
+  Örnek görüntüler exe'nin yanındaki "Ornekler" klasöründedir.
+
+KAYNAK KODDAN DERLEME
+  Gereken: .NET 8 SDK (Windows).
+  dotnet build        -> bin\Debug altına üretir
+  publish.bat         -> tek dosyalık GoruntuIsleme.exe üretir (publish klasörü)
+
+KULLANIM
+  1. "Görüntü Aç" ile dosya seçin, dosyayı pencereye sürükleyin veya "Örnekler" menüsünden hazır bir görüntü açın.
+  2. Soldaki menüden bir grup seçin (Renk, Işık, Geometri, Filtre, Kenar, Nesne, Birleştir, Bit)
+     ya da üstteki kutuya işlem adını yazarak arayın.
+  3. Karta tıklayıp ayarları yapın. Sonuç "İşlenmiş" panelinde önizlenir; karttaki renkli butona basınca kalıcı olur.
+  4. Geri Al / Yinele / Başa Dön ile dönülebilir. "Kaydet" işlenmiş görüntüyü dosyaya yazar.
+  Kısayollar: Ctrl+O aç, Ctrl+S kaydet, Ctrl+Z geri al, Ctrl+Y yinele, Ctrl+R başa dön, Esc fare modunu bırak.
+
+İŞLEM LİSTESİ
+  Renk       Gri/negatif, renk kanalları, kanal sırası, renk azaltma, örnekleme/mozaik,
+             siyah-beyaz görüntüyü renklendirme, matristen görüntü üretme (gradyan, daire)
+  Işık       Parlaklık/gamma, kontrast (+otomatik), kontrast germe, histogram sıkıştırma/normalizasyon,
+             ton aralığı seçme, gece görüşü
+  Geometri   Taşıma, aynalama, eğme (fareyle), ölçekleme (fareyle), kırpma, döndürme (derece / köşe kayması),
+             perspektif düzeltme, akıllı daraltma (seam carving)
+  Filtre     Bulanıklaştırma (ortalama, medyan, Gauss, konservatif, mod, piramit), netleştirme,
+             bulanıklık/netlik fırçaları, bölgesel işlem
+  Kenar      Sobel, Prewitt, Roberts, Canny, bulanık/net/aşındırma farkı, pusula kenar bulma,
+             kenar yönü renklendirme, Hough çizgi ve daire bulma, çizgi açısı ölçme
+  Nesne      Aşındırma/yayma/açma/kapama, ceviz-fındık sayma, madeni para sayma (tutar, yazı/tura tahmini),
+             arka plan çıkarma ve değiştirme
+  Birleştir  İki görüntüyle topla/çıkar/fark/çarp/böl, sabit sayıyla çarpma, cam yansıması giderme,
+             hareket algılama (fotokapan), belge gölgesi temizleme, filigran
+  Bit        Mantıksal işlemler (AND, OR, XOR, NOT, NAND, NOR), bit derinliği, bit düzlemleri, bit kaydırma
+
+  Renk Paleti (üst çubuk): 16 milyon rengi seçme, RGB değerleri, beğenilen renkleri kaydetme.
+
+NOT
+  Canlı kamera görüntüsü desteklenmez; fotokapan ve gece görüşü kayıtlı görüntülerle çalışır.

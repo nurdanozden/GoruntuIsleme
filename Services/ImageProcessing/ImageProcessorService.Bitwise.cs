@@ -42,6 +42,8 @@ public sealed partial class ImageProcessorService
                 {
                     BitwiseOperator.And => a & b,
                     BitwiseOperator.Or => a | b,
+                    BitwiseOperator.Nand => ~(a & b),
+                    BitwiseOperator.Nor => ~(a | b),
                     _ => a ^ b,
                 };
                 dst[x] = value | AlphaMask;

@@ -165,6 +165,10 @@ public sealed partial class ImageProcessorService
         var blobs = LabelComponents(mask, w, h, queue);
         int total = blobs.Count;
         blobs.RemoveAll(b => b.Area < options.MinArea);
+        if (options.IgnoreScattered)
+        {
+            blobs.RemoveAll(b => b.Area < 0.2 * (b.X2 - b.X1 + 1) * (b.Y2 - b.Y1 + 1));
+        }
 
         // Piksel indeksleri 0 … W−1 olduğundan görüntünün tam ortası (W − 1) / 2'dir.
         double midX = (w - 1) / 2.0, midY = (h - 1) / 2.0;

@@ -31,7 +31,9 @@ public sealed partial class ImageProcessorService
 
         int w = source.Width, h = source.Height;
         int? threshold = options.Threshold ?? OtsuThreshold(source);
-        byte[] mask = threshold is { } t ? ThresholdMask(source, t, options.Polarity) : new byte[w * h];
+        byte[] mask = threshold is { } t
+            ? ThresholdMask(source, t, options.Polarity == ObjectPolarity.Auto ? DetectPolarity(source, t) : options.Polarity)
+            : new byte[w * h];
 
         var queue = new int[w * h];
         if (options.FillHoles)
@@ -48,8 +50,9 @@ public sealed partial class ImageProcessorService
         blobs.RemoveAll(b => b.Area < options.MinArea);
 
         var (classes, limits) = Classify(blobs, options.Classifier);
+        var faces = options.DetectFaces ? EstimateFaces(source, blobs, classes, options.SwapFaces) : new CoinFace?[blobs.Count];
         var objects = blobs
-            .Select((b, i) => new DetectedObject(i + 1, b.Area, b.X1, b.Y1, b.X2, b.Y2, b.Circularity, classes[i]))
+            .Select((b, i) => new DetectedObject(i + 1, b.Area, b.X1, b.Y1, b.X2, b.Y2, b.Circularity, classes[i]) { Face = faces[i] })
             .ToList();
 
         var image = DrawObjects(source, objects, blobs, queue, options.BlackBackground);
@@ -101,6 +104,32 @@ public sealed partial class ImageProcessorService
             }
         }
         return first < 0 ? null : (first + last) / 2 + 1;
+    }
+
+    /// <summary>Zemin görüntünün kenarlarına değer: kenar piksellerinin çoğu açıksa nesneler koyudur.</summary>
+    private static ObjectPolarity DetectPolarity(ImageData source, int threshold)
+    {
+        int w = source.Width, h = source.Height, light = 0, dark = 0;
+        void Count(int x, int y)
+        {
+            int i = y * source.Stride + x * ImageData.BytesPerPixel;
+            byte[] src = source.Pixels;
+            if (src[i + PixelOps.OffsetA] == 0) return;
+            if (PixelOps.Luma(src[i + PixelOps.OffsetR], src[i + PixelOps.OffsetG], src[i + PixelOps.OffsetB]) < threshold) dark++;
+            else light++;
+        }
+
+        for (int x = 0; x < w; x++)
+        {
+            Count(x, 0);
+            Count(x, h - 1);
+        }
+        for (int y = 0; y < h; y++)
+        {
+            Count(0, y);
+            Count(w - 1, y);
+        }
+        return dark > light ? ObjectPolarity.LightObjects : ObjectPolarity.DarkObjects;
     }
 
     /// <summary>Ön plan 255. Saydam pikseller (ör. arka planı kaldırılmış görüntüde) her zaman zemindir.</summary>
@@ -274,6 +303,72 @@ public sealed partial class ImageProcessorService
         return (classes, (from50, from1));
     }
 
+    /// <summary>
+    /// Yazı / tura tahmini: paranın iç dairesindeki (yarıçapın %70'i) ortalama kenar büyüklüğü kabartma yoğunluğudur.
+    /// Yoğunluklar iki gruba ayrılır; rakam ve motiflerle dolu yüz (yazı) yoğun, portreli yüz (tura) seyrek kabul edilir.
+    /// Gruplar birbirine çok yakınsa paraların hepsi aynı yüzdür.
+    /// </summary>
+    private static CoinFace?[] EstimateFaces(ImageData source, List<Blob> blobs, ObjectClass[] classes, bool swap)
+    {
+        int w = source.Width, h = source.Height;
+        var (gx, gy) = Gradients(LumaPlane(source), w, h, EdgeKernels.SobelX, EdgeKernels.SobelY, EdgeKernels.SobelNorm);
+        float[] magnitude = Magnitude(gx, gy, w, h);
+
+        var coins = new List<(int Index, double Density)>();
+        for (int k = 0; k < blobs.Count; k++)
+        {
+            if (classes[k] == ObjectClass.Unknown) continue;
+
+            var b = blobs[k];
+            double cx = (b.X1 + b.X2) / 2.0, cy = (b.Y1 + b.Y2) / 2.0, radius = 0.35 * b.Diameter, sum = 0;
+            int count = 0;
+            for (int y = Math.Max(0, (int)(cy - radius)); y <= Math.Min(h - 1, (int)(cy + radius)); y++)
+            {
+                for (int x = Math.Max(0, (int)(cx - radius)); x <= Math.Min(w - 1, (int)(cx + radius)); x++)
+                {
+                    if (Square(x - cx) + Square(y - cy) > radius * radius) continue;
+                    sum += magnitude[y * w + x];
+                    count++;
+                }
+            }
+            coins.Add((k, count == 0 ? 0 : sum / count));
+        }
+
+        // Kabartma türden türe değiştiği için her para önce kendi türündekilerle karşılaştırılır. Türünde tek kalan veya
+        // türü iki gruba ayrılmayan paralar, tüm paraların sınırına göre değerlendirilir.
+        var faces = new CoinFace?[blobs.Count];
+        double? overall = SplitDensities(coins.Select(c => c.Density));
+        foreach (var group in coins.GroupBy(c => classes[c.Index]))
+        {
+            double split = SplitDensities(group.Select(c => c.Density)) ?? overall ?? double.NegativeInfinity;
+            foreach (var (index, density) in group)
+            {
+                faces[index] = density >= split != swap ? CoinFace.Tails : CoinFace.Heads;
+            }
+        }
+        return faces;
+    }
+
+    /// <summary>Değerleri, aradaki varyansı en büyük yapan yerden ikiye böler; belirgin iki grup yoksa null.</summary>
+    private static double? SplitDensities(IEnumerable<double> values)
+    {
+        const double MinRatio = 1.15;
+        double[] sorted = values.Order().ToArray();
+        double best = 0;
+        double? split = null;
+        for (int k = 1; k < sorted.Length; k++)
+        {
+            double low = sorted[..k].Average(), high = sorted[k..].Average();
+            double variance = k * (double)(sorted.Length - k) * Square(high - low);
+            if (variance > best && high > MinRatio * low)
+            {
+                best = variance;
+                split = (sorted[k - 1] + sorted[k]) / 2;
+            }
+        }
+        return split;
+    }
+
     // =====================================================================
     // Çizim
     // =====================================================================
@@ -320,7 +415,12 @@ public sealed partial class ImageProcessorService
             uint color = PixelOps.Pack(b, g, r, 255);
 
             DrawFrame(dst, w, h, o.X1, o.Y1, o.X2, o.Y2, thickness, color);
-            string text = o.Number.ToString(CultureInfo.InvariantCulture);
+            string text = o.Number.ToString(CultureInfo.InvariantCulture) + o.Face switch
+            {
+                CoinFace.Tails => " Y",
+                CoinFace.Heads => " T",
+                _ => "",
+            };
             DrawLabel(dst, w, h, text, o.X1 - thickness, o.Y1 - thickness, o.Y1, scale, color, white);
         }
         return FromUints(w, h, dst);

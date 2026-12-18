@@ -12,7 +12,11 @@ namespace GoruntuIsleme.ViewModels.Tools;
 /// <param name="ShowResult">
 /// Çıktı ekrana geldikten sonra UI iş parçacığında, süre metniyle çağrılır: işlemin sayısal sonucunu karta yazar.
 /// </param>
-public sealed record ToolOperation(string Name, Func<ImageData, ImageData> Apply, Action<string>? ShowResult = null);
+public sealed record ToolOperation(string Name, Func<ImageData, ImageData> Apply, Action<string>? ShowResult = null)
+{
+    /// <summary>true ise yüklü görüntü olmadan da uygulanabilir (görüntü üreten araçlar).</summary>
+    public bool WorksWithoutImage { get; init; }
+}
 
 /// <summary>Araç kartlarının ana ViewModel'den ihtiyaç duyduğu hizmetler.</summary>
 public interface IToolHost
@@ -23,6 +27,9 @@ public interface IToolHost
     /// <summary>Görsel yüklü ve meşgul değilken true.</summary>
     bool CanApply { get; }
 
+    /// <summary>Görüntü gerektirmeyen araçlar (görüntü üretme) için: meşgul değilse görüntü yokken de true.</summary>
+    bool CanGenerate { get; }
+
     /// <summary>İşlemi uygular, geçmişe ekler, durum çubuğunu günceller.</summary>
     Task ApplyAsync(ToolOperation operation);
 
@@ -32,6 +39,9 @@ public interface IToolHost
 
     /// <summary>Kartın görüntü üzerindeki etkileşim önizlemesi (fare seçimi) değişti.</summary>
     void OnToolOverlayChanged(ToolViewModel tool);
+
+    /// <summary>Renk paletini açar; vazgeçilirse null.</summary>
+    Rgb? PickColor(Rgb initial);
 
     /// <summary>Evet/Hayır onayı ister.</summary>
     bool Confirm(string title, string message);
@@ -67,10 +77,27 @@ public interface IToolHost
     Task<LoadedImage?> LoadImageFileAsync(string title);
 }
 
-public sealed class ToolCategoryViewModel(string title, IReadOnlyList<ToolViewModel> tools)
+/// <summary>Sol menüdeki kategori düğmesi.</summary>
+public sealed class ToolCategoryViewModel(string title, string glyph, IReadOnlyList<ToolViewModel> tools, Action<ToolCategoryViewModel> onSelect)
+    : ViewModelBase
 {
+    private bool _isSelected;
+
     public string Title { get; } = title;
+    public string Glyph { get; } = glyph;
     public IReadOnlyList<ToolViewModel> Tools { get; } = tools;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value) && value)
+            {
+                onSelect(this);
+            }
+        }
+    }
 }
 
 /// <summary>Sol paneldeki açılır araç kartı.</summary>
@@ -80,12 +107,21 @@ public sealed class ToolViewModel : ViewModelBase
     private readonly IToolHost _host;
     private readonly Dictionary<string, ParameterViewModel> _parametersByKey;
     private readonly CanvasPickParameterViewModel? _canvasPick;
+    private readonly Lazy<string> _searchText;
     private bool _isExpanded;
+    private bool _isAdvancedOpen;
+    private bool _hasVisibleAdvanced;
+    private string? _selectedTab;
 
     public ToolViewModel(ImageTool tool, IToolHost host)
     {
         _tool = tool;
         _host = host;
+        _searchText = new Lazy<string>(() => TurkishText.Fold(string.Join(' ',
+            new[] { tool.Name, tool.Description }
+                .Concat(tool.Parameters.Where(p => p.IsDisplayed).Select(p => p.Label))
+                .Concat(tool.Parameters.OfType<ChoiceParameter>().SelectMany(c => c.Options).Select(o => $"{o.Label} {o.ToolTip}"))
+                .Concat(tool.Actions.Select(a => $"{a.Label} {a.ToolTip}")))));
 
         Parameters = tool.Parameters.Select(host.CreateParameter).ToList();
         _parametersByKey = Parameters.ToDictionary(p => p.Key);
@@ -94,13 +130,27 @@ public sealed class ToolViewModel : ViewModelBase
             parameter.ValueChanged += OnParameterValueChanged;
         }
 
+        AdvancedParameters = tool.Parameters.Where(p => p is { IsDisplayed: true, IsAdvanced: true }).Select(p => _parametersByKey[p.Key]).ToList();
+        var displayed = tool.Parameters.Where(p => p is { IsDisplayed: true, IsAdvanced: false }).ToLookup(
+            p => tool.Tabs.Count > 0 && p.Tab is null, p => _parametersByKey[p.Key]);
+        PinnedParameters = displayed[true].ToList();
+        BodyParameters = displayed[false].ToList();
+        Tabs = tool.Tabs.Select(tab => new SelectableItemViewModel(tab, tab, item => SelectTab((string)item.Value))).ToList();
+        _selectedTab = tool.Tabs.FirstOrDefault();
+
+        // Ayarı olan kartta her sekmenin ilk butonu asıl eylemdir; ayarsız kartlarda butonlar eşdeğer seçeneklerdir.
+        var primary = AdvancedParameters.Count + PinnedParameters.Count + BodyParameters.Count > 0
+            ? tool.Actions.GroupBy(a => a.Tab).Select(g => g.First()).ToHashSet()
+            : [];
         Actions = tool.Actions
             .Select(action => new ToolActionViewModel(
                 action.Label,
                 action.ToolTip,
                 new AsyncRelayCommand(
                     () => host.ApplyAsync(CreateOperation(action)),
-                    () => host.CanApply && CanRun(action))))
+                    () => (host.CanApply || (tool.WorksWithoutImage && host.CanGenerate)) && CanRun(action)),
+                action.Tab,
+                isPrimary: primary.Contains(action) && !tool.HasEqualActions))
             .ToList();
         ToggleCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
 
@@ -115,6 +165,12 @@ public sealed class ToolViewModel : ViewModelBase
         {
             pick.WriteBackRequested += (_, values) => ApplyWriteBack(values);
             pick.Completed += OnCanvasPickCompleted;
+            pick.FactorsDragged += OnFactorsDragged;
+        }
+
+        foreach (var user in Parameters.OfType<IPaletteUser>())
+        {
+            user.Palette = host.PickColor;
         }
 
         foreach (var button in Parameters.OfType<ButtonParameterViewModel>())
@@ -180,7 +236,34 @@ public sealed class ToolViewModel : ViewModelBase
     public string Description => _tool.Description;
     public string Glyph => _tool.Glyph;
 
+    /// <summary>Kartta gösterilmeyenler dahil tüm parametreler (algoritmaya iletilen değerler).</summary>
     public IReadOnlyList<ParameterViewModel> Parameters { get; }
+
+    /// <summary>Sekmeli kartta sekmelerin üstünde sabit duran parametreler (ör. poligon seçimi).</summary>
+    public IReadOnlyList<ParameterViewModel> PinnedParameters { get; }
+
+    /// <summary>Seçili sekmeye göre gösterilen parametreler; sekmesiz kartta gösterilen parametrelerin tümü.</summary>
+    public IReadOnlyList<ParameterViewModel> BodyParameters { get; }
+
+    /// <summary>"Gelişmiş ayarlar" bölümündeki parametreler.</summary>
+    public IReadOnlyList<ParameterViewModel> AdvancedParameters { get; }
+
+    /// <summary>Seçili yöntemde gösterilecek gelişmiş ayar var mı.</summary>
+    public bool HasVisibleAdvanced
+    {
+        get => _hasVisibleAdvanced;
+        private set => SetProperty(ref _hasVisibleAdvanced, value);
+    }
+
+    public bool IsAdvancedOpen
+    {
+        get => _isAdvancedOpen;
+        set => SetProperty(ref _isAdvancedOpen, value);
+    }
+
+    public IReadOnlyList<SelectableItemViewModel> Tabs { get; }
+    public bool HasTabs => Tabs.Count > 0;
+
     public IReadOnlyList<ToolActionViewModel> Actions { get; }
     public ICommand ToggleCommand { get; }
 
@@ -211,6 +294,9 @@ public sealed class ToolViewModel : ViewModelBase
             }
         }
     }
+
+    /// <summary>Ad, açıklama, ayar ve seçenek adları arama kutusuna yazılan sözcükleri içeriyor mu.</summary>
+    public bool Matches(IReadOnlyList<string> foldedWords) => foldedWords.All(_searchText.Value.Contains);
 
     public bool SupportsLivePreview => _tool.LivePreview && _tool.Actions.Count > 0;
 
@@ -245,7 +331,7 @@ public sealed class ToolViewModel : ViewModelBase
         if (action is not { ApplyWithResult: { } run, ResultKey: { } key } ||
             _parametersByKey.GetValueOrDefault(key) is not ResultParameterViewModel panel)
         {
-            return new ToolOperation(name, image => action.Apply(image, args));
+            return new ToolOperation(name, image => action.Apply(image, args)) { WorksWithoutImage = _tool.WorksWithoutImage };
         }
 
         AnalysisResult? result = null;
@@ -272,6 +358,24 @@ public sealed class ToolViewModel : ViewModelBase
         {
             panel.Clear();
         }
+    }
+
+    /// <summary>Tutamaçla eğme / ölçekleme bitti: değerler yazılır, ilk aksiyon uygulanır, gerekiyorsa değerler sıfırlanır.</summary>
+    private async void OnFactorsDragged(object? sender, (double X, double Y) factors)
+    {
+        var definition = (CanvasPickParameter)_canvasPick!.Definition;
+        if (definition.FactorWriteBack is not { } writeBack || !_host.CanApply)
+        {
+            return;
+        }
+
+        ApplyWriteBack(writeBack(factors.X, factors.Y));
+        var operation = CreateOperation(_tool.Actions[0]);
+        if (definition.ResetAfterDrag is { } reset)
+        {
+            ApplyWriteBack(reset);
+        }
+        await _host.ApplyAsync(operation);
     }
 
     private ToolAction PreviewAction => _tool.Actions[_tool.PreviewAction?.Invoke(Snapshot()) ?? 0];
@@ -395,6 +499,15 @@ public sealed class ToolViewModel : ViewModelBase
     private OperationArguments Snapshot() =>
         new(Parameters.ToDictionary(p => p.Key, p => p.CurrentValue));
 
+    /// <summary>Yalnızca görünümü değiştirir; parametre değişikliği sayılmaz, yani önizlemeyi tetiklemez.</summary>
+    private void SelectTab(string tab)
+    {
+        _selectedTab = tab;
+        UpdateVisibility();
+    }
+
+    private bool IsOnSelectedTab(string? tab) => tab is null || tab == _selectedTab;
+
     private void OnParameterValueChanged(object? sender, EventArgs e)
     {
         UpdateVisibility();
@@ -411,16 +524,39 @@ public sealed class ToolViewModel : ViewModelBase
             var parameter = _parametersByKey[definition.Key];
             if (!definition.IsShared || IsExpanded)
             {
-                parameter.IsVisible = definition.VisibleWhen?.Invoke(args) ?? true;
+                parameter.IsVisible = IsOnSelectedTab(definition.Tab) && (definition.VisibleWhen?.Invoke(args) ?? true);
             }
             parameter.OnArgumentsChanged(args);
+        }
+
+        HasVisibleAdvanced = AdvancedParameters.Any(p => p.IsVisible);
+        foreach (var tab in Tabs)
+        {
+            tab.IsSelected = IsOnSelectedTab(tab.Label);
+        }
+        foreach (var action in Actions)
+        {
+            action.IsVisible = IsOnSelectedTab(action.Tab);
         }
     }
 }
 
-public sealed class ToolActionViewModel(string label, string toolTip, ICommand command)
+public sealed class ToolActionViewModel(string label, string toolTip, ICommand command, string? tab, bool isPrimary) : ViewModelBase
 {
+    private bool _isVisible = true;
+
     public string Label { get; } = label;
     public string ToolTip { get; } = toolTip;
     public ICommand Command { get; } = command;
+    public string? Tab { get; } = tab;
+
+    /// <summary>Kartın asıl eylemi: dolgulu buton olarak gösterilir.</summary>
+    public bool IsPrimary { get; } = isPrimary;
+
+    /// <summary>Butonun sekmesi seçili mi (sekmesiz butonlar her zaman görünür).</summary>
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set => SetProperty(ref _isVisible, value);
+    }
 }
