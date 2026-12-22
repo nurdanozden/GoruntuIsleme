@@ -1,5 +1,5 @@
-GÖRÜNTÜ İŞLEME UYGULAMASI
-=========================
+NURDAN ÖZDEN
+230401097
 
 ÇALIŞTIRMA
   bin\Debug\net8.0-windows\win-x64\GoruntuIsleme.exe dosyasına çift tıklayın.
@@ -11,6 +11,8 @@ KAYNAK KODDAN DERLEME
   Gereken: .NET 8 SDK (Windows).
   dotnet build        -> bin\Debug altına üretir
   publish.bat         -> tek dosyalık GoruntuIsleme.exe üretir (publish klasörü)
+  zip-hazirla.bat     -> ödev teslimi: Debug derler, DLL eksiğini denetler, kaynak kod + exe'yi
+                         üst klasörde GoruntuIsleme.zip olarak paketler (Drive'a yüklenecek dosya)
 
 KULLANIM
   1. "Görüntü Aç" ile dosya seçin, dosyayı pencereye sürükleyin veya "Örnekler" menüsünden hazır bir görüntü açın.
