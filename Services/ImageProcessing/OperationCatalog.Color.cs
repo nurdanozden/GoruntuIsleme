@@ -1,4 +1,3 @@
-using GoruntuIsleme.Models;
 using GoruntuIsleme.Services.ImageProcessing.Tools;
 
 namespace GoruntuIsleme.Services.ImageProcessing;

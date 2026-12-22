@@ -107,8 +107,6 @@ public interface IImageProcessorService
 
     ImageData Morphology(ImageData source, MorphologyOptions options);
 
-    ObjectCountResult CountObjects(ImageData source, ObjectCountOptions options);
-
     ImageData RemoveBackground(ImageData source, BackgroundKey key);
 
     ImageData ReplaceBackground(ImageData source, BackgroundKey? key, ImageData background, CompositeFit fit);

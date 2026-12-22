@@ -70,7 +70,7 @@ public sealed class CanvasPickParameterViewModel : ParameterViewModel, ICanvasIn
 
     public string StatusText => Mode switch
     {
-        CanvasPickMode.Vector => _first is { } f
+        CanvasPickMode.Vector => _first is not null
             ? _current is null ? "2. noktaya tıklayın" : ""
             : "",
         CanvasPickMode.Axis => _first is not null

@@ -7,8 +7,6 @@ public readonly record struct Homography(
     double H21, double H22, double H23,
     double H31, double H32, double H33)
 {
-    public static Homography Identity => new(1, 0, 0, 0, 1, 0, 0, 0, 1);
-
     public static Homography FromCorrespondences(IReadOnlyList<PointD> source, IReadOnlyList<PointD> target)
     {
         ArgumentNullException.ThrowIfNull(source);

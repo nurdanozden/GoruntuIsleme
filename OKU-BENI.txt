@@ -27,18 +27,17 @@ KULLANIM
   Renk       Gri/negatif, renk kanalları, kanal sırası, renk azaltma, örnekleme/mozaik,
              siyah-beyaz görüntüyü renklendirme, matristen görüntü üretme (gradyan, daire)
   Işık       Parlaklık/gamma, kontrast (+otomatik), kontrast germe, histogram sıkıştırma/normalizasyon,
-             ton aralığı seçme, gece görüşü
+             ton aralığı seçme, gece görüşü, belge gölgesi temizleme
   Geometri   Taşıma, aynalama, eğme (fareyle), ölçekleme (fareyle), kırpma, döndürme (derece / köşe kayması),
              perspektif düzeltme, akıllı daraltma (seam carving)
   Filtre     Bulanıklaştırma (ortalama, medyan, Gauss, konservatif, mod, piramit), netleştirme,
              bulanıklık/netlik fırçaları, bölgesel işlem
   Kenar      Sobel, Prewitt, Roberts, Canny, bulanık/net/aşındırma farkı, pusula kenar bulma,
              kenar yönü renklendirme, Hough çizgi ve daire bulma, çizgi açısı ölçme
-  Nesne      Aşındırma/yayma/açma/kapama, ceviz-fındık sayma, madeni para sayma (tutar, yazı/tura tahmini),
-             arka plan çıkarma ve değiştirme
-  Birleştir  İki görüntüyle topla/çıkar/fark/çarp/böl, sabit sayıyla çarpma, cam yansıması giderme,
-             hareket algılama (fotokapan), belge gölgesi temizleme, filigran
-  Bit        Mantıksal işlemler (AND, OR, XOR, NOT, NAND, NOR), bit derinliği, bit düzlemleri, bit kaydırma
+  Nesne      Aşındırma/yayma/açma/kapama, hareket algılama (fotokapan), arka plan çıkarma ve değiştirme
+  Birleştir  İki görüntüyle topla/çıkar/fark/çarp/böl, mantıksal işlemler (AND, OR, XOR, NOT, NAND, NOR),
+             cam yansıması giderme, sabit sayıyla çarpma, filigran
+  Bit        Bit derinliği, bit düzlemleri, bit kaydırma
 
   Renk Paleti (üst çubuk): 16 milyon rengi seçme, RGB değerleri, beğenilen renkleri kaydetme.
 

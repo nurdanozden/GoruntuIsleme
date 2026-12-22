@@ -103,8 +103,6 @@ public static class EdgeKernels
 
     public const float SobelNorm = 4f, PrewittNorm = 3f;
 
-    public static readonly string[] DirectionNames = ["D", "KD", "K", "KB", "B", "GB", "G", "GD"];
-
     private static readonly int[] Ring = [5, 2, 1, 0, 3, 6, 7, 8];
 
     public static int[][] Compass(CompassSet set)
